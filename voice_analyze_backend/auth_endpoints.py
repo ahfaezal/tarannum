@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from datetime import datetime, timedelta
-from database import User, UserRole, StudentQariRelationship, PromotionRegistration, SessionLocal, get_db
+from database import User, UserRole, StudentQariRelationship, PromotionRegistration, AccountInvitation, SessionLocal, get_db
 from auth import (
     get_password_hash, authenticate_user, create_access_token,
     get_current_user, get_current_active_user, get_current_admin_user,
@@ -27,6 +27,7 @@ import time
 import uuid
 from sqlalchemy import and_, func
 from urllib import request, error
+from urllib.parse import quote, urlsplit
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +74,18 @@ class PasswordResetRequest(BaseModel):
 class PasswordResetConfirmRequest(BaseModel):
     email: EmailStr
     otp_code: str
+    new_password: str
+    confirm_password: str
+
+
+class InvitationRequest(BaseModel):
+    email: EmailStr
+    full_name: str
+
+
+class InvitationActivation(BaseModel):
+    email: EmailStr
+    token: str
     new_password: str
     confirm_password: str
 
@@ -521,6 +534,128 @@ def _set_password_reset_otp(user: User, otp_code: str, now: datetime, resend_cou
     user.password_reset_attempt_count = 0
     user.password_reset_last_sent_at = now
     user.password_reset_resend_count = resend_count
+
+
+def _invitation_hash(email: str, token: str) -> str:
+    message = f"invite:{_normalize_email(email)}:{token}".encode("utf-8")
+    return "invite:" + hmac.new(SECRET_KEY.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def _invitation_frontend_url() -> str:
+    """Require an explicit frontend for staging; never send staging links to production."""
+    environment = (os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("ENVIRONMENT") or "").strip().lower()
+    configured = (os.getenv("INVITATION_FRONTEND_URL") or "").strip().rstrip("/")
+    if not configured and environment in {"staging", "development", "dev", "test", "testing"}:
+        raise RuntimeError("INVITATION_FRONTEND_URL must be configured for non-production invitations")
+    frontend = configured or "https://tarannum.ai"
+    parsed = urlsplit(frontend)
+    if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in ("", "/"):
+        raise RuntimeError("INVITATION_FRONTEND_URL must be an HTTPS origin")
+    if environment in {"staging", "development", "dev", "test", "testing"} and parsed.hostname in {"tarannum.ai", "www.tarannum.ai"}:
+        raise RuntimeError("Non-production invitations cannot point to production")
+    return frontend
+
+
+def _send_invitation_email(email: str, full_name: str, token: str):
+    config = _email_config()
+    api_key = os.getenv("RESEND_API_KEY")
+    if not api_key or not config["from"]:
+        raise RuntimeError("Email service is not configured")
+    link = f"{_invitation_frontend_url()}/activate-account#email={quote(email, safe='')}&token={quote(token, safe='')}"
+    body = (
+        f"<p>Assalamualaikum {html.escape(full_name)},</p>"
+        "<p>Anda dijemput mengaktifkan akaun Tarannum.ai bagi latihan Kursus Profesional Azan.</p>"
+        f'<p><a href="{html.escape(link, quote=True)}">Aktifkan Akaun Tarannum.ai</a></p>'
+        "<p>Tetapkan kata laluan anda sendiri. Pautan ini sah selama 48 jam dan hanya boleh digunakan sekali.</p>"
+        "<p>Jika anda tidak menjangka jemputan ini, abaikan e-mel ini.</p>"
+        "<p>Tarannum.ai</p>"
+    )
+    payload = {"from": config["from"], "to": [email], "subject": "Jemputan mengaktifkan akaun Tarannum.ai", "html": body}
+    if config["reply_to"]:
+        payload["reply_to"] = config["reply_to"]
+    req = request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode("utf-8"),
+                          headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, method="POST")
+    try:
+        with request.urlopen(req, timeout=15) as response:
+            if response.status >= 400:
+                raise RuntimeError("Email provider rejected invitation")
+    except Exception as exc:
+        # Do not log provider response or invitation URL, both may contain secrets.
+        raise RuntimeError("Invitation email could not be sent") from exc
+
+
+@router.post("/admin/invitations")
+def create_invitation(payload: InvitationRequest, current_user: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
+    """Invite a new participant, or resend an invitation for a pending account only."""
+    email = _normalize_email(payload.email)
+    full_name = _normalize_full_name(payload.full_name)
+    if not full_name:
+        raise HTTPException(status_code=400, detail="Nama peserta diperlukan.")
+    user = db.query(User).filter(func.lower(User.email) == email).with_for_update().first()
+    if user:
+        if user.hashed_password or user.email_verified or not (user.password_reset_otp_hash or "").startswith("invite:"):
+            raise HTTPException(status_code=409, detail="Akaun e-mel ini sudah wujud; tiada perubahan dibuat.")
+    else:
+        user = User(email=email, full_name=full_name, hashed_password=None, role=UserRole.STUDENT,
+                    account_type="student", is_active=True, is_approved=True,
+                    admin_provisioned=False, email_verified=False)
+        db.add(user)
+        db.flush()
+    invitation = db.query(AccountInvitation).filter(AccountInvitation.user_id == user.id).first()
+    if not invitation:
+        invitation = AccountInvitation(user_id=user.id)
+        db.add(invitation)
+    invitation.status = "pending"
+    token = secrets.token_urlsafe(32)
+    user.password_reset_otp_hash = _invitation_hash(email, token)
+    user.password_reset_expires_at = datetime.utcnow() + timedelta(hours=48)
+    user.password_reset_consumed_at = None
+    user.password_reset_attempt_count = 0
+    db.commit()
+    try:
+        _send_invitation_email(email, full_name, token)
+    except RuntimeError:
+        db.query(AccountInvitation).filter(AccountInvitation.user_id == user.id, AccountInvitation.status == "pending").update({AccountInvitation.status: "failed"}, synchronize_session=False)
+        db.commit()
+        logger.warning("Invitation email failed for %s", email)
+        raise HTTPException(status_code=502, detail="Jemputan belum berjaya dihantar. Sila cuba hantar semula.")
+    db.query(AccountInvitation).filter(AccountInvitation.user_id == user.id, AccountInvitation.status == "pending").update({AccountInvitation.status: "sent"}, synchronize_session=False)
+    db.commit()
+    return {"message": "Jemputan diterima oleh perkhidmatan e-mel. Penghantaran ke peti masuk belum disahkan."}
+
+
+@router.get("/admin/invitations")
+def list_invitations(current_user: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
+    rows = db.query(AccountInvitation, User).join(User, AccountInvitation.user_id == User.id).order_by(AccountInvitation.created_at.desc()).limit(500).all()
+    return [{"email": user.email, "full_name": user.full_name, "status": invitation.status,
+             "updated_at": invitation.updated_at.isoformat() if invitation.updated_at else None}
+            for invitation, user in rows]
+
+
+@router.post("/activate-invitation", response_model=MessageResponse)
+def activate_invitation(payload: InvitationActivation, db: Session = Depends(get_db)):
+    """Consume the invitation only after the participant sets their own password."""
+    if payload.new_password != payload.confirm_password:
+        raise HTTPException(status_code=400, detail="Kata laluan tidak sepadan.")
+    _validate_new_password(payload.new_password)
+    email = _normalize_email(payload.email)
+    user = db.query(User).filter(func.lower(User.email) == email).with_for_update().first()
+    now = datetime.utcnow()
+    if (not user or not user.is_active or user.email_verified or user.hashed_password
+            or not user.password_reset_expires_at or user.password_reset_expires_at <= now
+            or user.password_reset_consumed_at or not user.password_reset_otp_hash
+            or not hmac.compare_digest(user.password_reset_otp_hash, _invitation_hash(email, payload.token))):
+        raise HTTPException(status_code=400, detail="Pautan jemputan tidak sah atau telah tamat tempoh.")
+    user.hashed_password = get_password_hash(payload.new_password)
+    user.email_verified = True
+    user.email_verified_at = now
+    user.password_reset_otp_hash = None
+    user.password_reset_consumed_at = now
+    invitation = db.query(AccountInvitation).filter(AccountInvitation.user_id == user.id).first()
+    if invitation:
+        invitation.status = "activated"
+    db.commit()
+    return {"message": "Akaun berjaya diaktifkan. Anda boleh log masuk."}
 
 
 @router.post("/register", response_model=UserResponse)

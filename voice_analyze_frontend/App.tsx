@@ -25,6 +25,7 @@ const Login = lazy(() => import("./components/Login"));
 const Register = lazy(() => import("./components/Register"));
 const VerifyEmail = lazy(() => import("./components/VerifyEmail"));
 const ForgotPassword = lazy(() => import("./components/ForgotPassword"));
+const ActivateAccount = lazy(() => import("./components/ActivateAccount"));
 const TrainingPage = lazy(() => import("./views/training/TrainingPage"));
 const RecordingPage = lazy(() => import("./views/recording/RecordingPage"));
 const StudentProgress = lazy(() => import("./views/StudentProgress"));
@@ -95,6 +96,7 @@ const App: React.FC = () => {
           <Route path="/register" element={isAuthenticated ? <Navigate to="/training" replace /> : <Register onSwitchToLogin={() => navigate("/login")} onSuccess={(email) => navigate(`/verify-email?email=${encodeURIComponent(email || "")}`)} />} />
           <Route path="/verify-email" element={isAuthenticated ? <Navigate to="/training" replace /> : <VerifyEmail />} />
           <Route path="/forgot-password" element={isAuthenticated ? <Navigate to="/training" replace /> : <ForgotPassword />} />
+          <Route path="/activate-account" element={<ActivateAccount />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>

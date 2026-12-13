@@ -809,6 +809,16 @@ class PromotionCampaign(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
+class AccountInvitation(Base):
+    """Admin-created participant invitation and delivery status."""
+    __tablename__ = "account_invitations"
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
+    status = Column(String, nullable=False, default="pending", index=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class PromotionRegistration(Base):
     """A prospect, reserved checkout, paid participant, or waitlist record."""
     __tablename__ = "promotion_registrations"
