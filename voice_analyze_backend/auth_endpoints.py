@@ -574,7 +574,8 @@ def _send_invitation_email(email: str, full_name: str, token: str):
     if config["reply_to"]:
         payload["reply_to"] = config["reply_to"]
     req = request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode("utf-8"),
-                          headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, method="POST")
+                          headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json",
+                                   "Accept": "application/json", "User-Agent": "TarannumAI/1.0 (+https://tarannum.ai)"}, method="POST")
     try:
         with request.urlopen(req, timeout=15) as response:
             if response.status >= 400:
