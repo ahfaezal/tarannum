@@ -248,12 +248,12 @@ const AdminQariContentManager: React.FC = () => {
                     {item.maqam}
                   </span>
                 )}
-                <p className="mt-3 text-xs font-medium text-slate-600">
-                  {item.visibility_status === "public_demo" ? (item.public_demo_approved ? "Demo awam diluluskan" : "Demo awam menunggu kelulusan") : item.visibility_status === "draft" || item.visibility_status === "inactive" ? "Disembunyikan daripada pelajar" : "Dipaparkan kepada pelajar"}
+                <p role="status" className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${item.visibility_status === "draft" || item.visibility_status === "inactive" || (item.visibility_status === "public_demo" && !item.public_demo_approved) ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900"}`}>
+                  {item.visibility_status === "public_demo" ? (item.public_demo_approved ? "Status: Demo awam diluluskan" : "Status: Demo awam menunggu kelulusan" ) : item.visibility_status === "draft" || item.visibility_status === "inactive" ? "Status: Disembunyikan daripada pelajar" : "Status: Dipaparkan kepada pelajar"}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" disabled={updatingId === item.id} onClick={() => setVisibility(item, "students_only")} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Paparkan kepada pelajar</button>
-                  <button type="button" disabled={updatingId === item.id} onClick={() => setVisibility(item, "draft")} className="rounded border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Sembunyikan</button>
+                  <button type="button" aria-pressed={!item.visibility_status || item.visibility_status === "students_only"} disabled={updatingId === item.id} onClick={() => setVisibility(item, "students_only")} className={`rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${!item.visibility_status || item.visibility_status === "students_only" ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300 bg-white text-slate-700"}`}>{!item.visibility_status || item.visibility_status === "students_only" ? "✓ Dipaparkan" : "Paparkan kepada pelajar"}</button>
+                  <button type="button" aria-pressed={item.visibility_status === "draft" || item.visibility_status === "inactive"} disabled={updatingId === item.id} onClick={() => setVisibility(item, "draft")} className={`rounded border px-3 py-2 text-xs font-semibold disabled:opacity-50 ${item.visibility_status === "draft" || item.visibility_status === "inactive" ? "border-amber-700 bg-amber-700 text-white" : "border-slate-300 bg-white text-slate-700"}`}>{item.visibility_status === "draft" || item.visibility_status === "inactive" ? "✓ Disembunyikan" : "Sembunyikan"}</button>
                   <button type="button" onClick={() => playReference(item)} className="rounded border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-700">Main</button>
                 </div>
                 {playing?.id === item.id && <audio className="mt-3 w-full" controls autoPlay src={playing.url}>Pelayar tidak menyokong audio.</audio>}
