@@ -176,6 +176,9 @@ class QariService:
                     qari_content.public_demo_approved = False
                     qari_content.public_demo_approved_at = None
                     qari_content.public_demo_approved_by = None
+                    reference = db_session.query(Reference).filter(Reference.id == qari_content.reference_id).first()
+                    if reference:
+                        reference.is_public = False
             if public_demo_approved is not None:
                 if qari_content.visibility_status != "public_demo" and public_demo_approved:
                     raise ValueError("Only Public Demo content can be approved")

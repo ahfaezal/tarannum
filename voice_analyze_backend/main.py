@@ -2934,7 +2934,7 @@ def get_cached_pitch_data(
         public_reference = db.query(Reference.is_public).filter(
             Reference.id == ref_id
         ).scalar()
-        if public_reference is True:
+        if public_reference is True and user_role != UserRole.STUDENT:
             ref_data = {"id": ref_id, "is_public": True}
         else:
             if user_role == UserRole.STUDENT and current_user:
@@ -2983,8 +2983,8 @@ def get_cached_pitch_data(
         is_public_reference = bool(ref_data.get("is_public"))
         cache_control = (
             "public, max-age=86400, stale-while-revalidate=604800"
-            if is_public_reference
-            else "private, max-age=3600, stale-while-revalidate=86400"
+            if is_public_reference and user_role != UserRole.STUDENT
+            else "private, no-store"
         )
         return JSONResponse(
             content={
@@ -3183,7 +3183,7 @@ async def get_reference_audio(
                         media_type=media_type,
                         filename=ref_record.filename or temp_audio_path.name,
                         headers={
-                            "Cache-Control": "private, max-age=3600",
+                            "Cache-Control": "private, no-store",
                             "X-Content-Type-Options": "nosniff"
                         }
                     )
@@ -3223,7 +3223,7 @@ async def get_reference_audio(
             media_type=media_type,
             filename=file_path.name,
             headers={
-                "Cache-Control": "private, max-age=3600",
+                "Cache-Control": "private, no-store",
                 "X-Content-Type-Options": "nosniff"
             }
         )

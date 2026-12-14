@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, BookOpen, Edit, FileAudio, Trash2, Upload, X } from "lucide-react";
-import { deleteAdminQariContent, getAdminQariContent, QariContent } from "../services/platformService";
+import { deleteAdminQariContent, getAdminQariContent, updateAdminQariContent, QariContent } from "../services/platformService";
 import { referenceLibraryService } from "../services/referenceLibraryService";
 import ConfirmModal from "../components/ConfirmModal";
 
@@ -32,6 +32,8 @@ const AdminQariContentManager: React.FC = () => {
   const [maqam, setMaqam] = useState("");
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [playing, setPlaying] = useState<{ id: string; url: string } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ isOpen: boolean; contentId: string; filename: string }>({
     isOpen: false,
     contentId: "",
@@ -98,6 +100,30 @@ const AdminQariContentManager: React.FC = () => {
   };
 
   const qariName = qari?.full_name || qari?.email || "Selected Qari";
+
+  const setVisibility = async (item: QariContent, visibility: "students_only" | "draft") => {
+    if (!qariId) return;
+    try {
+      setUpdatingId(item.id);
+      setError(null);
+      await updateAdminQariContent(qariId, item.id, { visibility_status: visibility });
+      await loadContent();
+    } catch (err: any) {
+      setError(err.message || "Tidak dapat mengubah paparan rakaman.");
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const playReference = async (item: QariContent) => {
+    try {
+      setError(null);
+      const url = await referenceLibraryService.getReferenceAudioBlobUrl(item.reference_id);
+      setPlaying({ id: item.id, url });
+    } catch (err: any) {
+      setError(err.message || "Tidak dapat memainkan rakaman.");
+    }
+  };
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
@@ -222,6 +248,15 @@ const AdminQariContentManager: React.FC = () => {
                     {item.maqam}
                   </span>
                 )}
+                <p className="mt-3 text-xs font-medium text-slate-600">
+                  {item.visibility_status === "public_demo" ? (item.public_demo_approved ? "Demo awam diluluskan" : "Demo awam menunggu kelulusan") : item.visibility_status === "draft" || item.visibility_status === "inactive" ? "Disembunyikan daripada pelajar" : "Dipaparkan kepada pelajar"}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" disabled={updatingId === item.id} onClick={() => setVisibility(item, "students_only")} className="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Paparkan kepada pelajar</button>
+                  <button type="button" disabled={updatingId === item.id} onClick={() => setVisibility(item, "draft")} className="rounded border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Sembunyikan</button>
+                  <button type="button" onClick={() => playReference(item)} className="rounded border border-emerald-600 px-3 py-2 text-xs font-semibold text-emerald-700">Main</button>
+                </div>
+                {playing?.id === item.id && <audio className="mt-3 w-full" controls autoPlay src={playing.url}>Pelayar tidak menyokong audio.</audio>}
                 <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
                   <span>{formatDuration(item.reference_duration || item.duration)}</span>
                   <span className="font-medium text-slate-600">

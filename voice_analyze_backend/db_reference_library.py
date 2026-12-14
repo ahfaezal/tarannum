@@ -10,7 +10,7 @@ from datetime import datetime
 import librosa
 import logging
 from sqlalchemy.orm import Session, selectinload
-from sqlalchemy import and_
+from sqlalchemy import and_, or_, not_
 
 from database import (
     Reference, TextSegment, PitchCache, UserSession, AnalysisResult,
@@ -18,6 +18,18 @@ from database import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def student_visible_reference_filter():
+    """Keep legacy references visible, but enforce explicit Qari content states."""
+    from database import QariContent
+    owned_content = and_(QariContent.reference_id == Reference.id, QariContent.qari_id == Reference.owner_id)
+    allowed = and_(QariContent.is_active.is_(True), or_(
+        QariContent.visibility_status == "students_only",
+        and_(QariContent.visibility_status == "public_demo", QariContent.public_demo_approved.is_(True)),
+    ))
+    return or_(not_(QariContent.__table__.select().where(owned_content).exists()),
+               QariContent.__table__.select().where(and_(owned_content, allowed)).exists())
 
 # Storage directories (files still stored on disk, metadata in DB)
 REFERENCES_DIR = Path(__file__).parent / "uploads" / "references"
@@ -437,6 +449,11 @@ class DBReferenceLibrary:
             if not ref:
                 logger.warning(f"Reference {ref_id} not found in database")
                 return None
+
+            if user_role == UserRole.STUDENT and not db_session.query(Reference.id).filter(
+                Reference.id == ref_id, student_visible_reference_filter()
+            ).first():
+                return None
             
             # Log reference details for debugging
             logger.debug(
@@ -637,6 +654,7 @@ class DBReferenceLibrary:
                     query = query.filter(False)  # Return no results
             elif user_role == UserRole.STUDENT:
                 # Student sees their Qari's content + public
+                query = query.filter(student_visible_reference_filter())
                 if student_qari_id:
                     qari_uuid = UUID(student_qari_id) if isinstance(student_qari_id, str) else student_qari_id
                     query = query.filter(
