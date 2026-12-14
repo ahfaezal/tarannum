@@ -10,11 +10,14 @@ export default function AdminInvitations() {
   const [busy, setBusy] = useState(false);
   const [invitations, setInvitations] = useState<Array<{ email: string; full_name: string; status: string }>>([]);
   const [listError, setListError] = useState("");
+  const [listVisible, setListVisible] = useState(true);
+  const [listLoaded, setListLoaded] = useState(false);
+  const activatedCount = invitations.filter(item => item.status === "activated").length;
   async function refresh() {
     try {
       const response = await fetch(`${API}/api/auth/admin/invitations`, { headers: getAuthHeader() });
       if (!response.ok) throw new Error("Tidak dapat memuatkan status jemputan.");
-      setInvitations(await response.json()); setListError("");
+      setInvitations(await response.json()); setListError(""); setListLoaded(true);
     } catch { setListError("Tidak dapat memuatkan status jemputan."); }
   }
   useEffect(() => { void refresh(); }, []);
@@ -41,8 +44,14 @@ export default function AdminInvitations() {
     </form>
     {message && <p role="status" className="mt-3 text-sm">{message}</p>}
     {listError && <p role="alert" className="mt-3 text-sm text-red-700">{listError}</p>}
-    {invitations.length > 0 && <div className="mt-4 overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th>Peserta</th><th>E-mel</th><th>Status</th></tr></thead><tbody>
+    {listLoaded && <div className="mt-4 flex flex-wrap items-center gap-3">
+      <p className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-900">Diaktifkan: {activatedCount} daripada {invitations.length} jemputan terkini</p>
+      <button type="button" aria-expanded={listVisible} aria-controls="invitation-list" onClick={() => setListVisible(value => !value)} className="rounded border border-emerald-700 bg-white px-3 py-1.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">{listVisible ? "Sembunyikan senarai" : "Paparkan senarai"}</button>
+      <button type="button" onClick={() => void refresh()} className="rounded border border-emerald-700 bg-white px-3 py-1.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-100">Muat semula status</button>
+      <span className="text-xs text-slate-600">Kiraan berdasarkan maksimum 500 jemputan terkini.</span>
+    </div>}
+    {listLoaded && listVisible && <div id="invitation-list" className="mt-4 overflow-x-auto">{invitations.length === 0 ? <p className="text-sm text-slate-600">Tiada jemputan direkodkan.</p> : <table className="w-full text-left text-sm"><thead><tr><th>Peserta</th><th>E-mel</th><th>Status</th></tr></thead><tbody>
       {invitations.map(item => <tr key={item.email}><td>{item.full_name}</td><td>{item.email}</td><td>{{ pending: "Sedang diproses", sent: "Diterima penyedia e-mel", failed: "Penghantaran gagal", activated: "Diaktifkan" }[item.status] || item.status}</td></tr>)}
-    </tbody></table><p className="mt-2 text-xs text-slate-600">Diterima penyedia e-mel tidak menjamin mesej sampai ke peti masuk. Paparan terhad kepada 500 jemputan terkini.</p></div>}
+    </tbody></table>}<p className="mt-2 text-xs text-slate-600">Diterima penyedia e-mel tidak menjamin mesej sampai ke peti masuk. Paparan terhad kepada 500 jemputan terkini.</p></div>}
   </section>;
 }
