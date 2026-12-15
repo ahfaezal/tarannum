@@ -13,6 +13,7 @@ import AlertModal from '../components/AlertModal';
 import { getScoringCapacity, getScoringOperations, retryScoringJob, ScoringCapacity, ScoringOperations } from '../services/apiService';
 import PasswordInput from '../components/PasswordInput';
 import AdminInvitations from '../components/AdminInvitations';
+import AdminQariWithdrawals from '../components/AdminQariWithdrawals';
 import { CertificateSummary, QariFlowPreview, StudentFlowPreview, competencyGradeForScore, downloadCertificate, getAdminQariFlowPreview, getAdminStudentFlowPreview, getAdminUserCertificates, getCertificatePdfBlob } from '../services/certificationService';
 
 const QARI_PREVIEW_RUBRIC = [
@@ -671,6 +672,7 @@ const AdminMode: React.FC<AdminModeProps> = ({ view = 'presets' }) => {
       {/* User Management Tab */}
       {activeTab === 'users' && (
         <>
+          <AdminQariWithdrawals />
           <AdminInvitations />
           <div className="mb-6 flex items-center justify-between">
             <div className="flex items-center gap-4">

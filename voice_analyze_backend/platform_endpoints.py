@@ -1,7 +1,7 @@
 """
 Platform endpoints for Qari, Student, and Admin functionality.
 """
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request, Query
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request, Query, BackgroundTasks, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_, case, desc
 from pydantic import BaseModel
@@ -1516,12 +1516,14 @@ def save_qari_bank_account(payload: QariBankAccountRequest, current_user: User =
 
 
 @router.post("/qari/withdrawals")
-def create_qari_withdrawal(payload: QariWithdrawalRequest, current_user: User = Depends(get_current_qari_user), db: Session = Depends(get_db)):
+def create_qari_withdrawal(payload: QariWithdrawalRequest, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_qari_user), db: Session = Depends(get_db)):
     from qari_earnings_service import request_withdrawal
     try:
         row = request_withdrawal(db, current_user.id, payload.amount_cents)
         db.add(AuditLog(action="request_qari_withdrawal", entity_type="qari_withdrawal", entity_id=str(row.id), user_id=current_user.id, new_values={"amount_cents": row.amount_cents, "currency": row.currency}))
         db.commit()
+        from qari_withdrawal_notification import send_withdrawal_notification
+        background_tasks.add_task(send_withdrawal_notification, current_user.full_name or current_user.email, row.amount_cents)
         return {"id": str(row.id), "status": row.status, "amount_cents": row.amount_cents, "currency": row.currency}
     except ValueError as exc:
         db.rollback()
@@ -2745,6 +2747,23 @@ def admin_qari_withdrawals(current_user: User = Depends(get_current_admin_user),
         "requested_at": row.requested_at.isoformat(), "processed_at": row.processed_at.isoformat() if row.processed_at else None,
         "payment_reference": row.payment_reference, "admin_notes": row.admin_notes,
     } for row, qari in rows]
+
+
+@router.get("/admin/qari-withdrawals/{withdrawal_id}/bank-details")
+def admin_withdrawal_bank_details(withdrawal_id: UUID, response: Response, current_user: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
+    from qari_earnings_service import decrypt_account_number
+    row = db.query(QariWithdrawal).filter(QariWithdrawal.id == withdrawal_id).first()
+    if not row:
+        raise HTTPException(404, "Permohonan pengeluaran tidak ditemui")
+    try:
+        number = decrypt_account_number(row.account_number_encrypted)
+    except Exception:
+        logger.exception("Unable to decrypt withdrawal bank details")
+        raise HTTPException(500, "Maklumat bank tidak dapat dibuka")
+    db.add(AuditLog(action="view_qari_withdrawal_bank", entity_type="qari_withdrawal", entity_id=str(row.id), user_id=current_user.id))
+    db.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {"account_number": number}
 
 
 @router.patch("/admin/qari-withdrawals/{withdrawal_id}")
