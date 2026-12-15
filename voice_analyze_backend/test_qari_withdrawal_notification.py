@@ -18,6 +18,7 @@ class WithdrawalNotificationTest(unittest.TestCase):
         with patch.dict(os.environ, env, clear=True), patch('qari_withdrawal_notification.request.urlopen', return_value=Response()) as send:
             send_withdrawal_notification('QARI TEST', 5000)
         payload = json.loads(send.call_args.args[0].data)
+        self.assertEqual(send.call_args.args[0].get_header('User-agent'), 'TarannumAI/1.0 (+https://tarannum.ai)')
         self.assertEqual(payload['to'], ['ahfaezal@gmail.com'])
         self.assertIn('RM50.00', payload['text'])
         self.assertNotIn('account_number', payload['text'])

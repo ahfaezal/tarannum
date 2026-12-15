@@ -2,7 +2,7 @@
 import json
 import logging
 import os
-from urllib import request
+from urllib import error, request
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +20,13 @@ def send_withdrawal_notification(qari_name: str, amount_cents: int) -> None:
     payload = {"from": sender, "to": [recipient], "subject": "Permohonan pengeluaran Qari baharu",
                "text": f"Permohonan pengeluaran baharu.\nQari: {qari_name}\nJumlah: RM{amount_cents / 100:.2f}\n\nSila semak dashboard pentadbir Tarannum.ai."}
     req = request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode("utf-8"),
-                          headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"}, method="POST")
+                          headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json",
+                                   "Accept": "application/json", "User-Agent": "TarannumAI/1.0 (+https://tarannum.ai)"}, method="POST")
     try:
         with request.urlopen(req, timeout=10) as result:
             if not 200 <= result.status < 300:
                 raise RuntimeError("Email provider rejected notification")
-    except Exception:
-        logger.warning("Qari withdrawal notification failed; request remains recorded")
+    except error.HTTPError as exc:
+        logger.warning("Qari withdrawal notification failed: HTTP %s; request remains recorded", exc.code)
+    except Exception as exc:
+        logger.warning("Qari withdrawal notification failed: %s; request remains recorded", type(exc).__name__)
