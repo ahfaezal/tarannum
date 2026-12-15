@@ -2767,7 +2767,7 @@ def admin_withdrawal_bank_details(withdrawal_id: UUID, response: Response, curre
 
 
 @router.patch("/admin/qari-withdrawals/{withdrawal_id}")
-def admin_update_qari_withdrawal(withdrawal_id: UUID, payload: AdminWithdrawalUpdate, current_user: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
+def admin_update_qari_withdrawal(withdrawal_id: UUID, payload: AdminWithdrawalUpdate, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
     if payload.status not in {"processing", "paid", "rejected"}:
         raise HTTPException(400, "Status pengeluaran tidak sah")
     row = db.query(QariWithdrawal).filter(QariWithdrawal.id == withdrawal_id).with_for_update().first()
@@ -2791,8 +2791,31 @@ def admin_update_qari_withdrawal(withdrawal_id: UUID, payload: AdminWithdrawalUp
             earning.status = "available"
             earning.withdrawal_id = None
     db.add(AuditLog(action=f"qari_withdrawal_{payload.status}", entity_type="qari_withdrawal", entity_id=str(row.id), user_id=current_user.id, new_values={"payment_reference": row.payment_reference, "notes": row.admin_notes}))
+    qari = db.query(User).filter(User.id == row.qari_id).first() if payload.status == "paid" else None
+    recipient = (qari.email, qari.full_name or qari.email, row.amount_cents) if qari and qari.email else None
     db.commit()
+    if recipient:
+        from qari_withdrawal_notification import send_paid_notification
+        background_tasks.add_task(send_paid_notification, *recipient)
     return {"id": str(row.id), "status": row.status}
+
+
+@router.post("/admin/qari-withdrawals/{withdrawal_id}/notify-paid")
+def admin_notify_paid_withdrawal(withdrawal_id: UUID, current_user: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
+    row = db.query(QariWithdrawal).filter(QariWithdrawal.id == withdrawal_id).first()
+    if not row:
+        raise HTTPException(404, "Permohonan pengeluaran tidak ditemui")
+    if row.status != "paid":
+        raise HTTPException(400, "Notifikasi ini hanya untuk permohonan yang telah dibayar")
+    qari = db.query(User).filter(User.id == row.qari_id).first()
+    if not qari or not qari.email:
+        raise HTTPException(400, "E-mel Qari tidak ditemui")
+    from qari_withdrawal_notification import send_paid_notification
+    if not send_paid_notification(qari.email, qari.full_name or qari.email, row.amount_cents):
+        raise HTTPException(502, "Notifikasi gagal dihantar. Sila cuba semula.")
+    db.add(AuditLog(action="qari_withdrawal_paid_notification", entity_type="qari_withdrawal", entity_id=str(row.id), user_id=current_user.id))
+    db.commit()
+    return {"status": "accepted"}
 
 
 @router.get("/admin/system-health")
