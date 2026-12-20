@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, Plus, Search, Trophy, UserPlus, Users, X } from "lucide-react";
+import { parseChallengeTime } from "../utils/trainingChallengeTime";
 import {
   addTrainingChallengeParticipants,
   createTrainingChallenge,
@@ -183,7 +184,7 @@ const TrainingChallengePanel: React.FC<Props> = ({ students, content, managedQar
   }, [liveBoardId]);
 
   const formatRemaining = (endAt: string) => {
-    const remaining = Math.max(0, new Date(endAt).getTime() - now.getTime());
+    const remaining = Math.max(0, parseChallengeTime(endAt).getTime() - now.getTime());
     const totalSeconds = Math.floor(remaining / 1_000);
     const hours = Math.floor(totalSeconds / 3_600);
     const minutes = Math.floor((totalSeconds % 3_600) / 60);
@@ -259,7 +260,7 @@ const TrainingChallengePanel: React.FC<Props> = ({ students, content, managedQar
               {challenges.map((challenge) => (
                 <article key={challenge.id} className="rounded-xl border border-slate-200 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div><h3 className="font-bold text-slate-800">{challenge.title}</h3><p className="mt-1 text-sm text-slate-500">{new Date(challenge.start_at).toLocaleString()} — {new Date(challenge.end_at).toLocaleString()}</p></div>
+                    <div><h3 className="font-bold text-slate-800">{challenge.title}</h3><p className="mt-1 text-sm text-slate-500">{parseChallengeTime(challenge.start_at).toLocaleString()} — {parseChallengeTime(challenge.end_at).toLocaleString()}</p></div>
                     <span className={`rounded-full px-3 py-1 text-xs font-bold ${challenge.status === "active" ? "bg-emerald-100 text-emerald-700" : challenge.status === "cancelled" ? "bg-red-100 text-red-700" : "bg-slate-100 text-slate-700"}`}>{challenge.status.toUpperCase()}</span>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-slate-600"><span className="flex items-center gap-1"><Users className="h-4 w-4" />{challenge.participant_count || 0} participants</span><span className="flex items-center gap-1"><CalendarClock className="h-4 w-4" />Timed challenge</span></div>
