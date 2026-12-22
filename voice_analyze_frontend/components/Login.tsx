@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { loginUser } from "../store/slices/authSlice";
-import { RootState } from "../store";
+import { AppDispatch, RootState } from "../store";
 import { LogIn, Mail, Lock, AlertCircle, CheckCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import PasswordInput from "./PasswordInput";
@@ -16,7 +16,7 @@ interface LoginProps {
 }
 
 const Login: React.FC<LoginProps> = ({ onSwitchToRegister, onSuccess, onClose }) => {
-  const dispatch = useDispatch();
+  const dispatch = useDispatch<AppDispatch>();
   const { isLoading, error, isAuthenticated } = useSelector((state: RootState) => state.auth);
 
   const [email, setEmail] = useState("");

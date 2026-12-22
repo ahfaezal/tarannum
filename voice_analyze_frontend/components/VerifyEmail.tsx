@@ -8,7 +8,7 @@ import { resendOtp, verifyEmail } from "../services/authService";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-const VerifyEmail: React.FC = () => {
+const VerifyEmail: React.FC<{loginPath?: string}> = ({loginPath = "/login"}) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const emailFromQuery = searchParams.get("email") || "";
@@ -174,7 +174,7 @@ const VerifyEmail: React.FC = () => {
         ) : (
           <button
             type="button"
-            onClick={() => navigate("/login")}
+            onClick={() => navigate(loginPath)}
             className="w-full bg-green-600 text-white py-2.5 px-4 rounded-lg font-medium hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
           >
             Continue to Login
@@ -184,7 +184,7 @@ const VerifyEmail: React.FC = () => {
         <div className="mt-6 text-center">
           <button
             type="button"
-            onClick={() => navigate("/login")}
+            onClick={() => navigate(loginPath)}
             className="text-sm text-green-600 hover:text-green-700 font-medium"
           >
             Back to login

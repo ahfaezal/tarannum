@@ -523,6 +523,8 @@ try:
     from promotion_endpoints import router as promotion_router
     app.include_router(auth_router)
     app.include_router(auth_debug_router)
+    from institution_routes import router as institution_router
+    app.include_router(institution_router)
     app.include_router(platform_router)
     app.include_router(expert_validation_router)
     app.include_router(certification_router)

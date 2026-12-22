@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import AtNQAdmin from "../components/AtNQAdmin";
 import { Plus, Edit, Trash2, Users, BookOpen, CheckCircle, XCircle, UserPlus, Save, X, BarChart3, Activity, TrendingUp, FileAudio, UserCheck, Monitor, HardDrive, PlayCircle, Award, Download, Eye } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { referenceLibraryService, ReferenceAudio, TextSegment } from '../services/referenceLibraryService';
@@ -673,6 +674,7 @@ const AdminMode: React.FC<AdminModeProps> = ({ view = 'presets' }) => {
       {activeTab === 'users' && (
         <>
           <AdminQariWithdrawals />
+          <AtNQAdmin />
           <AdminInvitations />
           <div className="mb-6 flex items-center justify-between">
             <div className="flex items-center gap-4">

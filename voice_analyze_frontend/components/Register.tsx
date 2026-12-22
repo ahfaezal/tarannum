@@ -5,18 +5,19 @@ import React, { useState, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { useSearchParams } from "react-router-dom";
 import { registerUser } from "../store/slices/authSlice";
-import { RootState } from "../store";
+import { AppDispatch, RootState } from "../store";
 import { validateReferralCode } from "../services/authService";
 import { UserPlus, Mail, Lock, User, AlertCircle, Check, X, CheckCircle, Info, Eye, EyeOff } from "lucide-react";
 
 interface RegisterProps {
+  studentOnly?: boolean;
   onSwitchToLogin: () => void;
   onSuccess?: (email?: string) => void;
   onClose?: () => void; // Optional: for public users to go back to demo (not used with routing)
 }
 
-const Register: React.FC<RegisterProps> = ({ onSwitchToLogin, onSuccess, onClose }) => {
-  const dispatch = useDispatch();
+const Register: React.FC<RegisterProps> = ({ onSwitchToLogin, onSuccess, onClose, studentOnly = false }) => {
+  const dispatch = useDispatch<AppDispatch>();
   const [searchParams] = useSearchParams();
   const { isLoading, error } = useSelector((state: RootState) => state.auth);
 
@@ -32,11 +33,11 @@ const Register: React.FC<RegisterProps> = ({ onSwitchToLogin, onSuccess, onClose
   const [referralCode, setReferralCode] = useState<string | null>(null);
   const [referralQariName, setReferralQariName] = useState<string | null>(null);
   const [referralWarning, setReferralWarning] = useState<string | null>(null);
-  const courseRegistrationToken = searchParams.get("course_registration");
+  const courseRegistrationToken = studentOnly ? null : searchParams.get("course_registration");
   const normalizeFullName = (value: string) => value.toUpperCase();
 
   React.useEffect(() => {
-    const rawReferralCode = searchParams.get("ref");
+    const rawReferralCode = studentOnly ? null : searchParams.get("ref");
     if (!rawReferralCode) return;
 
     let cancelled = false;
@@ -66,7 +67,7 @@ const Register: React.FC<RegisterProps> = ({ onSwitchToLogin, onSuccess, onClose
     return () => {
       cancelled = true;
     };
-  }, [searchParams]);
+  }, [searchParams, studentOnly]);
 
   React.useEffect(() => {
     if (!courseRegistrationToken) return;
@@ -192,7 +193,7 @@ const Register: React.FC<RegisterProps> = ({ onSwitchToLogin, onSuccess, onClose
             </div>
           </div>
 
-          {!courseRegistrationToken && <div>
+          {!studentOnly && !courseRegistrationToken && <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               IC Number (Optional)
             </label>
@@ -208,7 +209,7 @@ const Register: React.FC<RegisterProps> = ({ onSwitchToLogin, onSuccess, onClose
             </div>
           </div>}
 
-          {!courseRegistrationToken && <div>
+          {!studentOnly && !courseRegistrationToken && <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Address (Optional)
             </label>
@@ -224,7 +225,7 @@ const Register: React.FC<RegisterProps> = ({ onSwitchToLogin, onSuccess, onClose
             </div>
           </div>}
 
-          {!courseRegistrationToken && <div>
+          {!studentOnly && !courseRegistrationToken && <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Account Type <span className="text-red-500">*</span>
             </label>

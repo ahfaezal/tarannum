@@ -45,6 +45,7 @@ const QariCertification = lazy(() => import("./views/QariCertification"));
 const AdminCertification = lazy(() => import("./views/AdminCertification"));
 const CourseScannerPage = lazy(() => import("./views/CourseScannerPage"));
 const CourseJoinPage = lazy(() => import("./views/CourseJoinPage"));
+const AtNQ = lazy(() => import("./views/AtNQ"));
 
 const PageLoader = () => (
   <div className="flex min-h-[40vh] items-center justify-center" role="status">
@@ -76,6 +77,7 @@ const App: React.FC = () => {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
+        <Route path="/atnq" element={<AtNQ />} />
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/about" element={<AboutPage />} />

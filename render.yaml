@@ -13,7 +13,7 @@ services:
     healthCheckPath: /health
     maxShutdownDelaySeconds: 60
     buildCommand: cd voice_analyze_backend && pip install --upgrade pip && pip install -r requirements.txt
-    preDeployCommand: cd voice_analyze_backend && python migrations/add_official_certification_system.py && python migrations/add_promotion_registration_system.py
+    preDeployCommand: cd voice_analyze_backend && python migrations/add_official_certification_system.py && python migrations/add_promotion_registration_system.py && python migrations/add_institution_registration.py
     startCommand: cd voice_analyze_backend && uvicorn main:app --host 0.0.0.0 --port $PORT --timeout-keep-alive 15
     autoDeployTrigger: commit
     envVars:
