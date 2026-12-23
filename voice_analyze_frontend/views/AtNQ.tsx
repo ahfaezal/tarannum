@@ -49,7 +49,11 @@ function RegistrationPage() {
       const data = Object.fromEntries(new FormData(event.currentTarget));
       setMember(await atnq<Member>("/join", data));
       navigate("/atnq", {replace:true});
-    } catch (e) { setError(e instanceof Error ? e.message : "Sila cuba lagi."); }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Sila cuba lagi.");
+      // Refresh a changed PIN policy without clearing the other form fields.
+      try { setInfo(await atnq<Registration>("")); } catch { /* retain submission error */ }
+    }
     finally { setBusy(false); }
   }
 
@@ -107,7 +111,7 @@ function RegistrationPage() {
         <option value="" disabled>Pilih program</option>{info.programs.map(p => <option key={p}>{p}</option>)}
       </select></label>
       <label className="block">Kelas<input className={field} required name="classroom" maxLength={60}/></label>
-      <label className="block">PIN akademi (8 digit)<input className={field} required name="pin" type="password" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8}/></label>
+      {info.pin_required !== false && <label className="block">PIN akademi (8 digit)<input className={field} required name="pin" type="password" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8}/></label>}
       <p className="text-sm">Pentadbir Tarannum.ai boleh melihat nama, e-mel dan butiran kelas untuk mengurus keahlian ATNQ. Semak maklumat sebelum menghantar.</p>
       <button disabled={busy} className={button}>{busy ? "Menghantarâ€¦" : "Daftar dan lihat bil"}</button>
     </form>;
@@ -126,8 +130,8 @@ function RegistrationPage() {
             <summary className="cursor-pointer text-center font-semibold underline">Cara mendaftar</summary>
             <ol className="mt-2 list-decimal space-y-1 pl-6">
               <li>Daftar akaun pelajar dan sahkan e-mel melalui OTP, atau log masuk dengan akaun pelajar sedia ada.</li>
-              <li>Dapatkan ID pelajar dan PIN daripada pihak akademi. Isi borang kelas dan program.</li>
-              <li>Pilih “Daftar dan lihat bil”. Bayar melalui ToyyibPay atau kongsi pautan bil dengan penjaga.</li>
+              <li>Dapatkan ID pelajar{info?.pin_required ? " dan PIN" : ""} daripada pihak akademi. Isi borang kelas dan program.</li>
+              <li>Pilih <strong>Daftar dan lihat bil</strong>. Bayar melalui ToyyibPay atau kongsi pautan bil dengan penjaga.</li>
             </ol>
           </details>
         </div>

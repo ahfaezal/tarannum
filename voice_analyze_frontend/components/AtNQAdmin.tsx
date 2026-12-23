@@ -27,9 +27,9 @@ export default function AtNQAdmin() {
     setError("");
     try {
       if (action) {
-        const result = await atnq<{pin:string|null;opened:boolean}>("/admin/"+action,{});
+        const result = await atnq<{pin:string|null;opened:boolean;pin_required:boolean}>("/admin/"+action,{});
         if (result.pin) setPin(result.pin);
-        setData(prev => prev && {...prev,opened:result.opened});
+        setData(prev => prev && {...prev,opened:result.opened,pin_required:result.pin_required});
       } else setData(await atnq<Roster>("/admin"));
     } catch(e) {setError(e instanceof Error ? e.message : "Sila cuba lagi.");}
     finally {setBusy(false);}
@@ -44,6 +44,21 @@ export default function AtNQAdmin() {
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {pin && <p className="my-3">PIN baharu <strong>{pin}</strong> · Simpan sekarang dan edarkan secara berasingan. <button className="underline" onClick={()=>setPin("")}>Sembunyikan</button></p>}
     {data && <>
+      <div className="my-4 rounded-lg bg-slate-50 p-4">
+        <button type="button" role="switch" aria-checked={!!data.pin_required}
+          aria-label="Wajibkan PIN pendaftaran" disabled={busy || typeof data.pin_required !== "boolean"}
+          onClick={()=>update(data.pin_required ? "pin-off" : "pin-on")}
+          className="flex items-center gap-3 font-semibold disabled:opacity-60">
+          Wajibkan PIN pendaftaran
+          <span className={data.pin_required ? "rounded-full px-4 py-1 bg-emerald-800 text-white" : "rounded-full px-4 py-1 bg-slate-600 text-white"}>
+            {data.pin_required == null ? "..." : data.pin_required ? "ON" : "OFF"}
+          </span>
+        </button>
+        <p className="mt-2 text-sm" aria-live="polite">{data.pin_required
+          ? "Pelajar baharu perlu memasukkan PIN akademi 8 digit."
+          : "Pelajar baharu boleh menyertai ATNQ tanpa PIN apabila pendaftaran dibuka."}</p>
+        <p className="text-sm">Menjana PIN baharu tidak mengubah suis ini.</p>
+      </div>
       <FeeReport />
       <div className="flex items-center gap-4 flex-wrap py-4">
         <a download="ATNQ-QR.png" href={data.qr}><img width="140" src={data.qr} alt="Kod QR ATNQ"/>Muat turun QR</a>

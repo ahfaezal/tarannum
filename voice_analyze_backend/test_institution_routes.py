@@ -75,3 +75,20 @@ class TestRegistration(unittest.TestCase):
         self.submit(new)
         self.assertIsNone(api.mine(self.b, self.db))
         self.assertEqual(api.mine(self.a, self.db)["classroom"], "1A")
+
+    def test_toggle_without_changing_memberships_or_open_status(self):
+        pin = self.call("rotate")["pin"]
+        self.call("pin-off")
+        self.assertFalse(api.status(self.db)["pin_required"])
+        self.rejects(403, None)
+        self.call("open")
+        payload = api.Join(student_id="x1", program=api.PROGRAMS[0], classroom="A")
+        self.assertEqual(api.join(payload, self.a, self.db)["student_id"], "X1")
+        self.call("pin-on")
+        self.assertTrue(api.status(self.db)["opened"])
+        self.assertEqual(api.join(payload, self.a, self.db)["student_id"], "X1")
+        self.rejects(422, None, self.b)
+        self.assertEqual(self.submit(pin, self.b)["student_id"], "AB-01")
+        self.call("pin-off")
+        self.call("rotate")
+        self.assertFalse(api.status(self.db)["pin_required"])

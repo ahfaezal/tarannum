@@ -1,7 +1,7 @@
 import { getAuthHeader } from "./authService";
 
 export type Member = { student_id: string; classroom: string; program: string; joined_at: string };
-export type Registration = { opened: boolean; programs: string[] };
+export type Registration = { opened: boolean; pin_required: boolean; programs: string[] };
 export type Roster = Registration & {
   members: (Member & { name: string | null; email: string })[];
   url: string;

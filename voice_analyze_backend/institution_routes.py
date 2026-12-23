@@ -23,6 +23,7 @@ PROGRAMS = ["Tahfiz Rendah", "Tahfiz Menengah", "KAFA dan Transit", "Fast Track 
 class Registration(Base):
     __tablename__ = "institution_registration"
     code = Column(String(40), primary_key=True)
+    pin_required = Column(Boolean, nullable=False, default=True)
     pin_hash = Column(String, nullable=False)
     opened = Column(Boolean, nullable=False, default=False)
 
@@ -50,7 +51,7 @@ class Join(BaseModel):
     student_id: str = Field(min_length=1, max_length=40)
     program: str = Field(max_length=80)
     classroom: str = Field(min_length=1, max_length=60)
-    pin: str = Field(pattern=r"^[0-9]{8}$")
+    pin: str | None = Field(default=None, pattern=r"^[0-9]{8}$")
 
 
 def details(row):
@@ -61,7 +62,8 @@ def details(row):
 @router.get("")
 def status(db: Session = Depends(get_db)):
     config = db.get(Registration, CODE)
-    return dict(opened=bool(config and config.opened), programs=PROGRAMS)
+    return dict(opened=bool(config and config.opened), pin_required=config.pin_required if config else True,
+                programs=PROGRAMS)
 
 
 @router.get("/me")
@@ -90,9 +92,11 @@ def join(data: Join, user=Depends(get_current_student_user), db: Session = Depen
         raise HTTPException(403, "Pendaftaran ATNQ ditutup.")
     now = datetime.utcnow()
     attempt = db.get(Attempt, key)
-    if attempt and attempt.until > now and attempt.failures >= 5:
+    if config.pin_required and not data.pin:
+        raise HTTPException(422, "PIN akademi diperlukan. Masukkan PIN 8 digit.")
+    if config.pin_required and attempt and attempt.until > now and attempt.failures >= 5:
         raise HTTPException(429, "Terlalu banyak percubaan. Cuba selepas 15 minit.")
-    if not verify_password(data.pin, config.pin_hash):
+    if config.pin_required and not verify_password(data.pin, config.pin_hash):
         if not attempt or attempt.until <= now:
             attempt = Attempt(code=CODE, user_id=user.id, failures=0, until=now + timedelta(minutes=15))
         attempt.failures += 1
@@ -133,9 +137,11 @@ def configure(action: str, admin=Depends(get_current_admin_user), db: Session = 
             config = Registration(code=CODE)
             db.add(config)
         config.pin_hash = get_password_hash(pin)
+    elif action in ("pin-on", "pin-off") and config:
+        config.pin_required = action == "pin-on"
     elif action in ("open", "close") and config:
         config.opened = action == "open"
     else:
         raise HTTPException(400, "Jana PIN dahulu.")
     db.commit()
-    return {"pin": pin, "opened": config.opened}
+    return {"pin": pin, "opened": config.opened, "pin_required": config.pin_required}
