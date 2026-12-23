@@ -5,6 +5,7 @@ import { RootState } from "../store";
 import Login from "../components/Login";
 import Register from "../components/Register";
 import VerifyEmail from "../components/VerifyEmail";
+import AtNQFee from "../components/AtNQFee";
 import { atnq, Member, Registration } from "../services/atnq";
 
 const button = "block w-full rounded-xl bg-emerald-900 px-5 py-3 text-center font-semibold text-white hover:bg-emerald-800 disabled:opacity-50";
@@ -49,9 +50,9 @@ export default function AtNQ() {
     if (!info) return busy ? "Memuatkan…" : <button onClick={() => location.reload()}>Cuba lagi</button>;
     if (isAuthenticated && user?.role !== "student") return "Sila gunakan akaun pelajar untuk menyertai ATNQ.";
     if (member) return <div className="space-y-4">
-      <h2 className="text-2xl font-bold">Anda telah menyertai ATNQ</h2>
+      <h2 className="text-2xl font-bold">Akaun pelajar ATNQ</h2>
       <p>{user?.full_name || user?.email}<br/>{member.student_id} · {member.program} · {member.classroom}</p>
-      <Link className={button} to="/training">Mulakan latihan</Link>
+      <AtNQFee />
     </div>;
     if (!isAuthenticated && step === "verify") return <VerifyEmail loginPath={login}/>;
     if (!info.opened) return <p>Pendaftaran belum dibuka atau telah ditutup. Sila hubungi penyelaras ATNQ.</p>;
@@ -61,6 +62,7 @@ export default function AtNQ() {
         onSuccess={email => navigate("/atnq?step=verify&email=" + encodeURIComponent(email || ""))}/>;
       return <div className="space-y-5">
         <h2 className="text-2xl font-bold">Pendaftaran pelajar</h2>
+        <p>Yuran pembelajaran akademi termasuk Tarannum.ai ialah RM35 sebulan mengikut bulan kalendar. Daftar mulai 25 haribulan untuk menikmati baki bulan ini percuma dengan bayaran bulan berikutnya.</p>
         <p>Daftar akaun Tarannum.ai dan sahkan e-mel anda. Selepas log masuk, masukkan ID pelajar dan PIN yang diberikan oleh akademi.</p>
         <Link className={button} to={register}>Daftar akaun pelajar</Link>
         <Link className="block text-center text-emerald-800 font-semibold" to={login}>Sudah ada akaun? Log masuk</Link>
@@ -76,7 +78,8 @@ export default function AtNQ() {
       <label className="block">Kelas<input className={field} required name="classroom" maxLength={60}/></label>
       <label className="block">PIN akademi (8 digit)<input className={field} required name="pin" type="password" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{8}" maxLength={8}/></label>
       <p className="text-sm">Pentadbir Tarannum.ai boleh melihat nama, e-mel dan butiran kelas untuk mengurus keahlian ATNQ. Semak maklumat sebelum menghantar.</p>
-      <button disabled={busy} className={button}>{busy ? "Menghantar…" : "Sahkan pendaftaran"}</button>
+      <p>Yuran RM35 sebulan termasuk Tarannum.ai. Jika anda mendaftar mulai 25 haribulan, bayaran pertama meliputi bulan berikutnya dan baki bulan ini percuma.</p>
+      <button disabled={busy} className={button}>{busy ? "Menghantar…" : "Daftar dan lihat bil"}</button>
     </form>;
   }
 

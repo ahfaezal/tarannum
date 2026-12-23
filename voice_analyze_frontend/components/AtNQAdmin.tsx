@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { atnq, Roster } from "../services/atnq";
+import { FeeReport } from "./AtNQFee";
 
 function download(rows: Roster["members"]) {
   const cells = [["Nama","E-mel","ID pelajar","Program","Kelas","Tarikh (UTC)"],
@@ -43,6 +44,7 @@ export default function AtNQAdmin() {
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {pin && <p className="my-3">PIN baharu <strong>{pin}</strong> · Simpan sekarang dan edarkan secara berasingan. <button className="underline" onClick={()=>setPin("")}>Sembunyikan</button></p>}
     {data && <>
+      <FeeReport />
       <div className="flex items-center gap-4 flex-wrap py-4">
         <a download="ATNQ-QR.png" href={data.qr}><img width="140" src={data.qr} alt="Kod QR ATNQ"/>Muat turun QR</a>
         <div><a className="underline" href={data.url}>{data.url}</a>
