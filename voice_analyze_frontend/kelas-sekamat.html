@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kelas Tarannum di Taman Sekamat | Tarannum.ai</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#103c35;background:#f4f3ea;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+main{max-width:1120px;margin:auto;padding:30px 22px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+header b{font: bold 27px Georgia;color:#014838}
+header span{font-size:14px;font-weight:600}
+.grid{display:grid;grid-template-columns:1.1fr 1fr;gap:26px;align-items:start}
+.poster{display:block;width:100%;border-radius:18px}
+h1{font: bold clamp(28px,3vw,40px)/1.12 Georgia;margin:12px 0 16px;letter-spacing:-.7px}
+h1 span{display:block;font-size:.76em;margin-top:7px}
+h2{font-size:21px;margin:0 0 10px}
+p{margin:6px 0 12px}
+section{padding:28px;background:white;border-radius:18px;box-shadow:0 5px 24px #153f3410}
+.kicker{color:#966011;font-weight:700;letter-spacing:1.7px;font-size:12px}
+form{margin-top:22px;border-top:1px solid #d2ded8;padding-top:20px}
+label{display:block;font-weight:600;margin:12px 0}
+input:not([type=checkbox]){display:block;width:100%;border:1px solid #9aaea8;border-radius:8px;padding:11px 12px;font:inherit;margin-top:5px;color:#112d27}
+.check{display:flex;gap:9px;font-size:14px;font-weight:400;align-items:start}
+input[type=checkbox]{accent-color:#014838;width:19px;height:19px;flex:none;margin:2px 0}
+button{font:inherit;font-weight:650;color:white;border:none;background:#065644;border-radius:10px;padding:13px;width:100%;cursor:pointer}
+button:disabled{opacity:.6}
+.payment{margin-top:18px;background:#033e32;color:white}
+.payment h2{color:#ffe29a}
+.bank{display:grid;grid-template-columns:1fr 185px;align-items:center;gap:14px}
+.bank img{display:block;width:100%;border-radius:10px}
+.bank strong{display:block;letter-spacing:1px;font-size:26px;color:#ffe29a}
+.bank p{font-size:14px}
+.bank button{width:auto;border:1px solid #97bcb3;font-size:14px;padding:6px 11px;margin:8px 0}
+.bank a{display:block;color:white;text-align:center;font-size:14px;margin-top:5px}
+#err{color:#962520}
+#success{margin-top:24px}
+small{font-size:14px}
+@media(max-width:850px){main{padding:16px;max-width:600px}.grid{display:flex;flex-direction:column;gap:16px}.left{display:contents}section{width:100%;padding:20px}.payment{order:3;margin:0}.bank{grid-template-columns:1fr 42%}header b{font-size:23px}header span{font-size:12px}}
+@media(max-width:510px){.bank{grid-template-columns:1fr}.bank img{max-width:300px;margin:auto}}
+@media print{@page{margin:12mm;size:A4}body{background:white;font-size:12px}header{margin:0 0 12px}main{padding:0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.left{display:block}section,.payment{padding:12px;box-shadow:none;border:1px solid #bbb;background:white;color:black}.bank{display:block}.bank strong,.payment h2{color:black}.bank img{width:195px;margin:auto}button,.bank a,#offline{display:none}h1{font-size:24px}input:not([type=checkbox]){padding:9px}input::placeholder{color:transparent}}
+.reference{margin:14px 0;padding:14px 16px;background:#fff3ca;color:#183c33;border-left:5px solid #e4aa27;border-radius:7px;font-size:15px;overflow-wrap:anywhere}
+.reference p{margin:6px 0}
+.reference>b{color:#814100;letter-spacing:.5px}
+@media print{.reference,.bank p{font-size:12px}.reference{margin:6px 0;padding:6px}.bank img{width:176px}.payment{margin-top:8px}}
+</style>
+</head>
+<body>
+<main>
+<header><b>Tarannum.ai</b><span>10 Januari 2027</span></header>
+<div class="grid">
+<div class="left">
+<img class="poster" src="/images/kelas-sekamat.png" alt="Poster kelas Tarannum bersama Ustaz Rozie Rejab">
+<section class="payment" id="bayaran">
+<h2>Yuran penyertaan RM30 seorang</h2>
+<p>Daftar dahulu. Kemudian, pilih salah satu cara bayaran sahaja.</p>
+<aside class="reference">
+<b>PENTING · RUJUKAN PEMBAYARAN</b>
+<p>Sila masukkan <strong>NAMA PENUH ANDA</strong> pada ruangan <b>Rujukan Penerima (Recipient Reference)</b> semasa membuat pembayaran bagi memudahkan pengesahan bayaran.</p>
+<p>Contoh: <b>AHMAD BIN ABDULLAH</b></p>
+Sila simpan resit pembayaran sebagai bukti transaksi.
+</aside>
+<div class="bank">
+<div>
+<b>Pindahan ke CIMB Bank</b>
+<div>Tarannum Technologies</div>
+<strong>8606397009</strong>
+<button type="button" id="copy">Salin nombor akaun</button>
+<p>Atau imbas kod QR DuitNow dengan aplikasi bank anda. Semak nama penerima dan jumlah RM30 sebelum mengesahkan bayaran.</p>
+
+</div>
+<div><img src="/images/duitnow-tarannum.jpg" alt="Kod QR DuitNow Tarannum Technologies"><a href="/images/duitnow-tarannum.jpg" download="DuitNow-Tarannum.jpg">Simpan kod QR</a></div>
+</div>
+</section>
+</div>
+<section>
+<div class="kicker">BORANG PENDAFTARAN</div>
+<h1>Kelas Tarannum<span>Surah al-Fatihah &amp; ad-Dhuha</span></h1>
+<p>Bersama <b>Ustaz Rozie Rejab</b> menggunakan sistem Tarannum.ai</p>
+<p><b>Ahad, 10 Januari 2027</b><br>8.00 hingga 11.00 pagi<br>Surau Al-Furqan, Taman Sekamat</p>
+<b>RM30 seorang</b> · <a style="color:inherit" href="#bayaran">Lihat maklumat bayaran</a>
+<form id="registration" method="post">
+<h2>Maklumat peserta</h2>
+<label>Nama penuh<input name="full_name" autocomplete="name" required minlength="3" maxlength="180" pattern=".*\S.*"></label>
+<label>Nombor WhatsApp<input name="phone" type="tel" autocomplete="tel" required placeholder="Contoh 0123456789" maxlength="30"></label>
+<label>Alamat e-mel<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+<label class="check"><input name="registration_consent" type="checkbox" required>Saya bersetuju urus setia menggunakan maklumat ini untuk mengurus penyertaan dan semakan bayaran kelas.</label>
+<p role="alert" id="err"></p>
+<button id="send" disabled>Hantar pendaftaran</button>
+</form>
+<div id="success" hidden tabindex="-1">
+<h2>Pendaftaran diterima</h2>
+<p>Bayaran belum disahkan. Jika belum membayar, pindahkan RM30 melalui CIMB atau DuitNow. Urus setia akan menyemak transaksi secara manual.</p>
+<a href="#bayaran">Lihat akaun bank dan kod QR</a>
+</div>
+</section>
+</div>
+</main>
+<script type="module">
+const el = id => document.getElementById(id);
+const form = el("registration");
+el("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText("8606397009"); el("copy").textContent="Nombor disalin"; }
+  catch { window.prompt("Salin nombor akaun CIMB","8606397009"); }
+};
+const api = import.meta.env.VITE_API_URL || "http://localhost:8000";
+form.onsubmit = async event => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(form));
+  data.full_name = data.full_name.trim();
+  data.phone = data.phone.replace(/[\s()-]/g,"");
+  data.registration_consent = true;
+  if(data.full_name.length<3 || !/^(?:\+?6)?01\d{8,9}$/.test(data.phone)){
+    el("err").textContent="Semak nama penuh dan nombor telefon bimbit Malaysia."; return;
+  }
+  el("err").textContent="";
+  el("send").disabled=true;
+  try {
+    const res = await fetch(api+"/api/promotions/kelas-sekamat/registrations",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)
+    });
+    const result = await res.json();
+    if(!res.ok || result.payment_method !== "direct"){
+      el("err").textContent=typeof result.detail==="string"?result.detail:"Pendaftaran belum berjaya. Semak maklumat dan cuba lagi.";
+      return;
+    }
+    form.hidden=true;
+    el("success").hidden=false;
+    el("success").focus();
+  } catch { el("err").textContent="Tidak dapat mengesahkan pendaftaran. Semak sambungan dan cuba lagi."; }
+  finally {el("send").disabled=false;}
+};
+el("send").disabled=false;
+</script>
+</body></html>

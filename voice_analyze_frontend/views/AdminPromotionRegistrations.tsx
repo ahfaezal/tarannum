@@ -31,6 +31,7 @@ const date = (value: string | null) => {
 
 export default function AdminPromotionRegistrations() {
   const { campaignSlug = "kursus-muazzin-hijjaz-2026" } = useParams();
+  const sekamat = campaignSlug === "kelas-sekamat";
   const isProfessionalAzan = campaignSlug === "kursus-profesional-azan-hijjaz-oktober-2026";
   const isPutrajayaProfessionalAzan = campaignSlug === "kursus-profesional-azan-putrajaya-disember-2026";
   const [data, setData] = useState<Report | null>(null);
@@ -79,13 +80,14 @@ export default function AdminPromotionRegistrations() {
     <Link to="/admin" className="text-sm font-semibold text-emerald-700">← Dashboard admin</Link>
     <header className="rounded-2xl bg-emerald-950 p-6 text-white">
       <p className="text-sm text-emerald-200">Admin sahaja · Maklumat sulit peserta</p>
-      <h1 className="mt-2 text-2xl font-bold">{isPutrajayaProfessionalAzan || isProfessionalAzan ? "Pendaftaran Kursus Profesional Azan" : "Pendaftaran Kursus Pemantapan Muazzin"}</h1>
-      <p className="mt-2">{isPutrajayaProfessionalAzan ? "20 Disember 2026 · Masjid Tuanku Mizan Zainal Abidin, Putrajaya" : isProfessionalAzan ? "24 Oktober 2026 · Surau Jumaat Al-Amin, Kuala Lumpur" : "19 September 2026 · Masjid Bandar Seri Putra, Bangi"}</p>
+      <h1 className="mt-2 text-2xl font-bold">{sekamat ? "Kelas Tarannum Surah al-Fatihah & ad-Dhuha" : isPutrajayaProfessionalAzan || isProfessionalAzan ? "Pendaftaran Kursus Profesional Azan" : "Pendaftaran Kursus Pemantapan Muazzin"}</h1>
+      <p className="mt-2">{sekamat ? "10 Januari 2027 · Surau Al-Furqan, Taman Sekamat" : isPutrajayaProfessionalAzan ? "20 Disember 2026 · Masjid Tuanku Mizan Zainal Abidin, Putrajaya" : isProfessionalAzan ? "24 Oktober 2026 · Surau Jumaat Al-Amin, Kuala Lumpur" : "19 September 2026 · Masjid Bandar Seri Putra, Bangi"}</p>
     </header>
     <nav className="flex flex-wrap gap-2" aria-label="Pilih kempen kursus">
-      <Link to="/admin/pendaftaran-kursus" className={`rounded-lg px-4 py-2 text-sm font-semibold ${!isProfessionalAzan && !isPutrajayaProfessionalAzan ? "bg-emerald-700 text-white" : "border border-emerald-700 text-emerald-800"}`}>19 Sep · Pemantapan Muazzin</Link>
+      <Link to="/admin/pendaftaran-kursus" className={`rounded-lg px-4 py-2 text-sm font-semibold ${!sekamat && !isProfessionalAzan && !isPutrajayaProfessionalAzan ? "bg-emerald-700 text-white" : "border border-emerald-700 text-emerald-800"}`}>19 Sep · Pemantapan Muazzin</Link>
       <Link to="/admin/pendaftaran-kursus/kursus-profesional-azan-hijjaz-oktober-2026" className={`rounded-lg px-4 py-2 text-sm font-semibold ${isProfessionalAzan ? "bg-emerald-700 text-white" : "border border-emerald-700 text-emerald-800"}`}>24 Okt · Profesional Azan</Link>
       <Link to="/admin/pendaftaran-kursus/kursus-profesional-azan-putrajaya-disember-2026" className={`rounded-lg px-4 py-2 text-sm font-semibold ${isPutrajayaProfessionalAzan ? "bg-emerald-700 text-white" : "border border-emerald-700 text-emerald-800"}`}>20 Dis · Profesional Azan Putrajaya</Link>
+      <Link className="rounded-lg px-4 py-2 border border-emerald-700 text-sm font-semibold" to="/admin/pendaftaran-kursus/kelas-sekamat">10 Jan · Tarannum Sekamat</Link>
     </nav>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-slate-600">{updated && !loading && !error ? `Dikemas kini: ${date(updated)} (waktu Malaysia)` : "Semakan pendaftaran dan bayaran"}</p>
@@ -95,9 +97,9 @@ export default function AdminPromotionRegistrations() {
     {loading && <p role="status">Memuatkan data pendaftaran…</p>}
     {data && <>
       <section aria-label="Ringkasan pendaftaran" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {[["Jumlah rekod", data.registrations.length], ["Peserta berbayar", `${data.campaign.paid_count} / ${data.campaign.capacity}`], ["Tempahan aktif", data.campaign.reserved_count], ["Tempat tersedia", data.campaign.available_count], ["Senarai menunggu", data.status_counts.waitlisted || 0]].map(([title, value]) => <div key={title} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-600">{title}</p><p className="mt-2 text-3xl font-bold text-emerald-800">{value}</p></div>)}
+        {(sekamat ? [["Jumlah peserta",data.registrations.length],["Sudah bayar",data.campaign.paid_count],["Belum disahkan",data.registrations.length-data.campaign.paid_count]] : [["Jumlah rekod", data.registrations.length], ["Peserta berbayar", `${data.campaign.paid_count} / ${data.campaign.capacity}`], ["Tempahan aktif", data.campaign.reserved_count], ["Tempat tersedia", data.campaign.available_count], ["Senarai menunggu", data.status_counts.waitlisted || 0]]).map(([title, value]) => <div key={title} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-sm text-slate-600">{title}</p><p className="mt-2 text-3xl font-bold text-emerald-800">{value}</p></div>)}
       </section>
-      <p className="text-sm text-slate-600">Tempat tersedia mengambil kira peserta berbayar dan tempahan pembayaran yang masih aktif. Status “Menunggu bayaran” bukan bukti bayaran berjaya; rekod lama mungkin mempunyai tempahan yang sudah tamat. Rekod percubaan tidak dikira sebagai peserta berbayar.</p>
+      <p className="text-sm text-slate-600">{sekamat ? "Semak transaksi RM30 dalam akaun CIMB sebelum merekod bayaran terus." : "Tempat tersedia mengambil kira peserta berbayar dan tempahan pembayaran yang masih aktif. Status “Menunggu bayaran” bukan bukti bayaran berjaya; rekod lama mungkin mempunyai tempahan yang sudah tamat. Rekod percubaan tidak dikira sebagai peserta berbayar."}</p>
       <section aria-label="Sumber pendaftaran" className="rounded-xl border border-slate-200 bg-white p-5">
         <h2 className="font-bold text-emerald-900">Sumber pendaftaran hingga bayaran</h2>
         <p className="mt-1 text-xs text-slate-600">Dikira pada rekod pendaftaran, bukan jumlah pelawat atau bukti atribusi iklan yang muktamad. Rekod lama tanpa sumber dipaparkan sebagai unknown.</p>
@@ -114,7 +116,7 @@ export default function AdminPromotionRegistrations() {
           <thead className="bg-slate-100"><tr>{["Peserta & hubungan", "Lokasi / organisasi", "Status & akaun", "Bayaran", "Tarikh (Malaysia)", "Kursus seterusnya"].map(title => <th scope="col" key={title} className="p-4">{title}</th>)}</tr></thead>
           <tbody>{rows.map(row => <tr key={row.id} className="border-t border-slate-100 align-top">
             <td className="p-4"><p className="font-bold">{row.full_name}</p><p className="mt-1">{row.phone}</p><p className="break-all">{row.email}</p></td>
-            <td className="p-4">{row.district}, {row.state}<p className="mt-1 text-slate-500">{row.organization || "—"}</p></td>
+            <td className="p-4">{[row.district,row.state].filter(Boolean).join(", ")}<p className="mt-1 text-slate-500">{row.organization || "—"}</p></td>
             <td className="p-4"><span className={`inline-block rounded-lg px-2 py-1 font-semibold ${paidStatuses.has(row.status) ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900"}`}>{labels[row.status] || row.status}</span>{row.payment_method === "direct" && <p className="mt-2 font-bold text-emerald-800">Nota: Bayaran secara terus</p>}<p className="mt-2 text-slate-600">{row.account_linked ? "Akaun dipautkan" : "Akaun belum dipautkan"}</p>{!paidStatuses.has(row.status) && row.status !== "payment_test" && <button type="button" onClick={() => void recordDirectPayment(row)} disabled={updatingId === row.id} className="mt-3 rounded-lg border border-emerald-700 px-3 py-2 font-semibold text-emerald-800 disabled:opacity-50">{updatingId === row.id ? "Merekod…" : "Rekod bayaran terus"}</button>}</td>
             <td className="p-4"><p className="font-semibold">RM{(row.payable_amount ?? data.campaign.price).toFixed(2)}</p><p className="mt-1 text-slate-500">{row.voucher_number ? `Voucher: ${row.voucher_number}` : "Harga biasa"}</p></td>
             <td className="p-4"><p>Daftar: {date(row.created_at)}</p><p className="mt-2">Bayar: {date(row.paid_at)}</p><p className="mt-2 text-slate-500">Sumber: {row.attribution_source || "unknown"}{row.attribution_campaign ? ` · ${row.attribution_campaign}` : ""}</p></td>
@@ -123,7 +125,7 @@ export default function AdminPromotionRegistrations() {
         </table>
         {!rows.length && <p className="p-8 text-center text-slate-500">{data.registrations.length ? "Tiada rekod sepadan dengan carian." : "Belum ada pendaftaran."}</p>}
       </div>
-      <p className="text-xs text-slate-500">Maklumat peserta adalah sulit. Hubungi peserta mengenai promosi akan datang hanya jika persetujuan promosi diberikan. Halaman ini tidak mengubah status pembayaran.</p>
+      <p className="text-xs text-slate-500">Maklumat peserta adalah sulit. Hubungi peserta mengenai promosi akan datang hanya jika persetujuan promosi diberikan.</p>
     </>}
   </main>;
 }

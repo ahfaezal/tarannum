@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 CAMPAIGN_SLUG = "kursus-muazzin-hijjaz-2026"
 PROFESSIONAL_AZAN_SLUG = "kursus-profesional-azan-hijjaz-oktober-2026"
 PROFESSIONAL_AZAN_PUTRAJAYA_SLUG = "kursus-profesional-azan-putrajaya-disember-2026"
+SEKAMAT = "kelas-sekamat"
 RESERVATION_MINUTES = 60
 MALAYSIA_TZ = ZoneInfo("Asia/Kuala_Lumpur")
 # The 19 September 2026 intake is closed at 20 confirmed participants.
@@ -290,6 +291,24 @@ def create_registration(slug: str, payload: RegistrationCreate, db: Session = De
     if not payload.registration_consent:
         raise HTTPException(400, "Persetujuan pendaftaran diperlukan")
     campaign = _campaign(db, slug, lock=True)
+    if campaign.slug == SEKAMAT:
+        if datetime.utcnow() >= campaign.starts_at:
+            raise HTTPException(409, "Pendaftaran kelas telah ditutup.")
+        if len(payload.full_name.strip()) < 3:
+            raise HTTPException(422, "Masukkan nama penuh.")
+        email = payload.email.strip().lower()
+        existing = db.query(PromotionRegistration).filter_by(campaign_id=campaign.id, email=email).first()
+        if existing:
+            raise HTTPException(409, "E-mel ini telah didaftarkan. Jangan bayar dua kali. Hubungi urus setia untuk semakan.")
+        # No checkout, payment attempt, or automatic confirmation for this class.
+        db.add(PromotionRegistration(
+            campaign_id=campaign.id, public_token=secrets.token_urlsafe(24),
+            full_name=payload.full_name.strip(), phone=payload.phone, email=email,
+            state="", district="", registration_consent=True, status="interested",
+            attribution_source="kelas-sekamat", payable_cents=campaign.price_cents,
+        ))
+        db.commit()
+        return {"status": "interested", "payment_method": "direct"}
     if campaign.slug == CAMPAIGN_SLUG and CAMPAIGN_REGISTRATION_CLOSED:
         raise HTTPException(409, "Tempat telah penuh. Sila sertai senarai menunggu.")
     paid, reserved = _seat_counts(db, campaign.id)
@@ -351,6 +370,8 @@ def create_registration(slug: str, payload: RegistrationCreate, db: Session = De
 
 @router.post("/{slug}/waitlist")
 def join_waitlist(slug: str, payload: WaitlistCreate, db: Session = Depends(get_db)):
+    if slug == SEKAMAT:
+        raise HTTPException(404, "Tiada senarai menunggu.")
     if not payload.registration_consent:
         raise HTTPException(400, "Persetujuan diperlukan")
     campaign = _campaign(db, slug)

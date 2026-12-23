@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => {
       build: {
         rollupOptions: {
           input: {
+            sekamat: path.resolve(projectDir, 'kelas-sekamat.html'),
             main: path.resolve(projectDir, 'index.html'),
             promotion: path.resolve(projectDir, 'promotion.html'),
             professionalAzanPromotion: path.resolve(projectDir, 'professional-azan-promotion.html'),

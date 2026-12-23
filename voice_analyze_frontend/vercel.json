@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/kelas-sekamat", "destination": "/kelas-sekamat.html" },
     {
       "source": "/kursus-profesional-azan-putrajaya(.*)",
       "destination": "/professional-azan-putrajaya-promotion.html"
