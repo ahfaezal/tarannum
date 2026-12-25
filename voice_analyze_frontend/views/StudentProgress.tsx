@@ -2,6 +2,7 @@
  * Student Progress View - multi-surah infographic dashboard.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { formatMalaysiaDateTime, malaysiaYearMonth, parseUtcTimestamp } from "../utils/malaysiaDateTime";
 import {
   getMySelectedRecordings,
   getStudentProgress,
@@ -187,7 +188,7 @@ const formatMinutes = (minutes: number): string => {
 };
 
 const formatDateTime = (value: string): string =>
-  new Date(value).toLocaleString(undefined, {
+  formatMalaysiaDateTime(value, {
     month: "short",
     day: "numeric",
     hour: "2-digit",
@@ -276,7 +277,7 @@ const StudentProgressView: React.FC = () => {
     () =>
       [...progress].sort(
         (a, b) =>
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+          parseUtcTimestamp(b.created_at).getTime() - parseUtcTimestamp(a.created_at).getTime()
       ),
     [progress]
   );
@@ -947,8 +948,7 @@ const buildMonthSummary = (
     year: "numeric",
   });
   const monthlyAssessments = assessments.filter((item) => {
-    const createdAt = new Date(item.created_at);
-    return createdAt.getMonth() === month && createdAt.getFullYear() === year;
+    return malaysiaYearMonth(item.created_at) === `${year}-${String(month + 1).padStart(2, "0")}`;
   });
   const scores = monthlyAssessments.map((item) => item.overall_score);
 
@@ -1514,7 +1514,7 @@ const AssessmentHistoryRow: React.FC<{ session: StudentProgress }> = ({ session 
           )}
         </div>
         <p className="text-sm text-slate-600 mt-2">
-          {new Date(session.created_at).toLocaleString()}
+          {formatMalaysiaDateTime(session.created_at, { dateStyle: "medium", timeStyle: "short" })}
         </p>
         <p className="text-xs text-slate-400 mt-1">
           {getReferenceDisplayName(session)}
