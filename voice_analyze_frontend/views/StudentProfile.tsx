@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useDispatch } from "react-redux";
+import { Link } from "react-router-dom";
 import {
   AlertCircle,
   Camera,
@@ -398,6 +399,9 @@ const StudentProfileView: React.FC = () => {
                   <div>
                     <dt className="font-semibold text-slate-500">Email</dt>
                     <dd className="mt-1 text-slate-900">{profile?.email}</dd>
+                    {profile?.email_verified === false && (
+                      <dd className="mt-1 text-sm"><Link className="text-emerald-700 underline" to={`/verify-email?flow=manual&email=${encodeURIComponent(profile.email)}`}>Sahkan e-mel</Link></dd>
+                    )}
                   </div>
                   <div>
                     <dt className="font-semibold text-slate-500">Role</dt>

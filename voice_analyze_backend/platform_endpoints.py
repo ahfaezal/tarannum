@@ -12,7 +12,7 @@ from database import (
     AnalysisResult, QariContent, Reference, StudentQariRelationship,
     TrainingChallenge, TrainingChallengeParticipant, User, UserRole,
     UserSession, StudentActivityEvent, StudentProgress, get_db,
-    AuditLog, Course, CourseEnrollment, QariBankAccount, QariEarning, QariWithdrawal,
+    AuditLog, AccountInvitation, Course, CourseEnrollment, QariBankAccount, QariEarning, QariWithdrawal,
 )
 from auth import (
     get_current_user, get_current_admin_user, get_current_qari_user,
@@ -1895,6 +1895,67 @@ class UpdateUserRequest(BaseModel):
     is_approved: Optional[bool] = None
     is_active: Optional[bool] = None
     commission_rate: Optional[float] = None
+
+
+class ManualStudentActivationRequest(BaseModel):
+    confirm_email: str
+    admin_password: str
+    new_password: str
+    confirm_password: str
+    identity_confirmed: bool = False
+    reason: str
+
+
+@router.post("/admin/users/{user_id}/manual-activation")
+def manually_activate_invited_student(
+    user_id: UUID,
+    payload: ManualStudentActivationRequest,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+):
+    """Provision only an invited student who has never set a password."""
+    from auth import get_password_hash
+    from auth_endpoints import _validate_new_password
+
+    if not current_user.hashed_password or not verify_password(payload.admin_password, current_user.hashed_password):
+        raise HTTPException(status_code=403, detail="Kata laluan pentadbir tidak tepat.")
+    if not payload.identity_confirmed or len(payload.reason.strip()) < 10 or len(payload.reason.strip()) > 500:
+        raise HTTPException(status_code=400, detail="Sahkan identiti peserta dan berikan sebab (10–500 aksara).")
+    if payload.new_password != payload.confirm_password:
+        raise HTTPException(status_code=400, detail="Kata laluan peserta tidak sepadan.")
+    _validate_new_password(payload.new_password)
+
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
+    if not user:
+        raise HTTPException(status_code=404, detail="Akaun tidak ditemui.")
+    if payload.confirm_email.strip().lower() != user.email.strip().lower():
+        raise HTTPException(status_code=400, detail="E-mel pengesahan tidak sepadan.")
+    invitation = db.query(AccountInvitation).filter(AccountInvitation.user_id == user.id).with_for_update().first()
+    if (user.role != UserRole.STUDENT or not user.is_active or not user.is_approved
+            or user.hashed_password or user.email_verified or user.admin_provisioned
+            or not invitation or invitation.status not in ("pending", "sent", "failed")):
+        raise HTTPException(status_code=409, detail="Hanya pelajar yang dijemput dan belum menetapkan kata laluan boleh diaktifkan dengan cara ini.")
+
+    now = datetime.utcnow()
+    user.hashed_password = get_password_hash(payload.new_password)
+    user.admin_provisioned = True
+    # The participant did not prove email ownership. Retire the old link rather
+    # than treating the admin action as email verification.
+    user.password_reset_otp_hash = None
+    user.password_reset_expires_at = None
+    user.password_reset_consumed_at = now
+    user.password_reset_attempt_count = 0
+    user.otp_code_hash = None
+    user.otp_expires_at = None
+    user.otp_consumed_at = now
+    user.otp_attempt_count = 0
+    invitation.status = "admin_provisioned"
+    invitation.updated_at = now
+    db.add(AuditLog(action="admin_manual_student_activation", entity_type="user",
+                    entity_id=str(user.id), user_id=current_user.id,
+                    new_values={"reason": payload.reason.strip(), "email_verified": False}))
+    db.commit()
+    return {"message": "Akaun disediakan oleh pentadbir. E-mel masih belum disahkan."}
 
 
 class MergeStudentAccountRequest(BaseModel):

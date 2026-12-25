@@ -12,14 +12,15 @@ const VerifyEmail: React.FC<{loginPath?: string}> = ({loginPath = "/login"}) => 
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const emailFromQuery = searchParams.get("email") || "";
+  const manualFlow = searchParams.get("flow") === "manual";
 
   const [email] = useState(emailFromQuery);
   const [otpCode, setOtpCode] = useState("");
-  const [message, setMessage] = useState("OTP has been sent to your email.");
+  const [message, setMessage] = useState(manualFlow ? "Request a verification code to confirm your email." : "OTP has been sent to your email.");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
-  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_SECONDS);
+  const [cooldown, setCooldown] = useState(manualFlow ? 0 : RESEND_COOLDOWN_SECONDS);
   const [verified, setVerified] = useState(false);
 
   const normalizedEmail = useMemo(() => email.trim().toLowerCase(), [email]);

@@ -139,11 +139,16 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         safe_prefixes = ("/api/references", "/api/platform/content/available", "/api/scoring/capacity",
                          "/api/scoring/jobs/", "/api/recording-sessions/")
         safe_read = request.method in {"GET", "HEAD"} and request.url.path.startswith(safe_prefixes)
-        category = "safe-read" if safe_read else "standard"
+        manual_activation = (request.method == "POST"
+                             and request.url.path.startswith("/api/platform/admin/users/")
+                             and request.url.path.endswith("/manual-activation"))
+        category = "manual-activation" if manual_activation else "safe-read" if safe_read else "standard"
         key = f"{category}:{self._identity(request, client_ip)}"
         minute_limit = self.safe_read_requests_per_minute if safe_read else self.requests_per_minute
         hour_limit = self.safe_read_requests_per_hour if safe_read else self.requests_per_hour
         burst_limit = self.safe_read_burst_limit if safe_read else self.burst_limit
+        if manual_activation:
+            minute_limit, hour_limit, burst_limit = 5, 20, 3
         allowed, retry_after, remaining = await self._check(key, minute_limit, hour_limit, burst_limit)
         if not allowed:
             observe_rate_limit()

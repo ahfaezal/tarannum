@@ -169,6 +169,7 @@ export const verifyEmail = async (email: string, otpCode: string): Promise<Messa
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...getAuthHeader(),
     },
     body: JSON.stringify({ email, otp_code: otpCode }),
   });
@@ -189,6 +190,7 @@ export const resendOtp = async (email: string): Promise<MessageResponse> => {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      ...getAuthHeader(),
     },
     body: JSON.stringify({ email }),
   });

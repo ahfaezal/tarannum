@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from database import User, UserRole, StudentQariRelationship, PromotionRegistration, AccountInvitation, SessionLocal, get_db
 from auth import (
     get_password_hash, authenticate_user, create_access_token,
-    get_current_user, get_current_active_user, get_current_admin_user,
+    get_current_user, get_current_active_user, get_current_admin_user, get_current_user_optional,
     ACCESS_TOKEN_EXPIRE_MINUTES, verify_password, get_user_by_email,
     SECRET_KEY
 )
@@ -896,8 +896,16 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+def _manual_verification_requires_login(user: User, db: Session) -> bool:
+    if user.email_verified or not user.admin_provisioned:
+        return False
+    invitation = db.query(AccountInvitation).filter(AccountInvitation.user_id == user.id).first()
+    return bool(invitation and invitation.status == "admin_provisioned")
+
+
 @router.post("/verify-email", response_model=MessageResponse)
-def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
+def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db),
+                 current_user: Optional[User] = Depends(get_current_user_optional)):
     """Verify a user's email address using a one-time OTP."""
     normalized_email = _normalize_email(payload.email)
     otp_code = payload.otp_code.strip()
@@ -908,6 +916,9 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
     user = get_user_by_email(db, normalized_email)
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
+
+    if _manual_verification_requires_login(user, db) and (not current_user or getattr(current_user, "id", None) != user.id):
+        raise HTTPException(status_code=403, detail="Log masuk ke akaun ini untuk mengesahkan e-mel.")
 
     if user.email_verified:
         _assign_verified_student_to_referral_qari(user, db)
@@ -941,12 +952,16 @@ def verify_email(payload: VerifyEmailRequest, db: Session = Depends(get_db)):
 
 
 @router.post("/resend-otp", response_model=MessageResponse)
-def resend_otp(payload: ResendOtpRequest, db: Session = Depends(get_db)):
+def resend_otp(payload: ResendOtpRequest, db: Session = Depends(get_db),
+               current_user: Optional[User] = Depends(get_current_user_optional)):
     """Resend an email verification OTP with cooldown and resend limits."""
     normalized_email = _normalize_email(payload.email)
     user = get_user_by_email(db, normalized_email)
     if not user:
         raise HTTPException(status_code=404, detail="User not found.")
+
+    if _manual_verification_requires_login(user, db) and (not current_user or getattr(current_user, "id", None) != user.id):
+        raise HTTPException(status_code=403, detail="Log masuk ke akaun ini untuk mengesahkan e-mel.")
 
     if user.email_verified:
         return {"message": "Email verified successfully."}
@@ -996,6 +1011,13 @@ def request_password_reset(
         or (not user.email_verified and not user.admin_provisioned)
     ):
         return {"message": public_message}
+
+    # A manual activation explicitly did not establish mailbox ownership. Do
+    # not allow that unverified address to take over the provisioned account.
+    if user.admin_provisioned and not user.email_verified:
+        invitation = db.query(AccountInvitation).filter(AccountInvitation.user_id == user.id).first()
+        if invitation and invitation.status == "admin_provisioned":
+            return {"message": public_message}
 
     now = datetime.utcnow()
     if user.password_reset_last_sent_at:

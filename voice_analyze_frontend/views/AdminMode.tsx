@@ -14,6 +14,7 @@ import AlertModal from '../components/AlertModal';
 import { getScoringCapacity, getScoringOperations, retryScoringJob, ScoringCapacity, ScoringOperations } from '../services/apiService';
 import PasswordInput from '../components/PasswordInput';
 import AdminInvitations from '../components/AdminInvitations';
+import AdminManualActivation from '../components/AdminManualActivation';
 import AdminQariWithdrawals from '../components/AdminQariWithdrawals';
 import { CertificateSummary, QariFlowPreview, StudentFlowPreview, competencyGradeForScore, downloadCertificate, getAdminQariFlowPreview, getAdminStudentFlowPreview, getAdminUserCertificates, getCertificatePdfBlob } from '../services/certificationService';
 
@@ -726,9 +727,9 @@ const AdminMode: React.FC<AdminModeProps> = ({ view = 'presets' }) => {
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent disabled:bg-slate-100"
                   />
                 </div>
-                <div>
+                {!editingUser && <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Password {editingUser && '(leave empty to keep current)'}
+                    Password
                   </label>
                   <PasswordInput
                     autoComplete="new-password"
@@ -736,7 +737,7 @@ const AdminMode: React.FC<AdminModeProps> = ({ view = 'presets' }) => {
                     onChange={(e) => setUserFormData({ ...userFormData, password: e.target.value })}
                     className="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                   />
-                </div>
+                </div>}
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
                   <input
@@ -812,6 +813,7 @@ const AdminMode: React.FC<AdminModeProps> = ({ view = 'presets' }) => {
                   Cancel
                 </button>
               </div>
+              {editingUser && editingUser.role === 'student' && <AdminManualActivation key={editingUser.id} userId={editingUser.id} email={editingUser.email} />}
             </div>
           )}
 

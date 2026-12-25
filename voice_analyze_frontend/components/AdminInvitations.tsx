@@ -12,7 +12,7 @@ export default function AdminInvitations() {
   const [listError, setListError] = useState("");
   const [listVisible, setListVisible] = useState(true);
   const [listLoaded, setListLoaded] = useState(false);
-  const activatedCount = invitations.filter(item => item.status === "activated").length;
+  const activatedCount = invitations.filter(item => item.status === "activated" || item.status === "admin_provisioned").length;
   async function refresh() {
     try {
       const response = await fetch(`${API}/api/auth/admin/invitations`, { headers: getAuthHeader() });
@@ -51,7 +51,7 @@ export default function AdminInvitations() {
       <span className="text-xs text-slate-600">Kiraan berdasarkan maksimum 500 jemputan terkini.</span>
     </div>}
     {listLoaded && listVisible && <div id="invitation-list" className="mt-4 overflow-x-auto">{invitations.length === 0 ? <p className="text-sm text-slate-600">Tiada jemputan direkodkan.</p> : <table className="w-full text-left text-sm"><thead><tr><th>Peserta</th><th>E-mel</th><th>Status</th></tr></thead><tbody>
-      {invitations.map(item => <tr key={item.email}><td>{item.full_name}</td><td>{item.email}</td><td>{{ pending: "Sedang diproses", sent: "Diterima penyedia e-mel", failed: "Penghantaran gagal", activated: "Diaktifkan" }[item.status] || item.status}</td></tr>)}
+      {invitations.map(item => <tr key={item.email}><td>{item.full_name}</td><td>{item.email}</td><td>{{ pending: "Sedang diproses", sent: "Diterima penyedia e-mel", failed: "Penghantaran gagal", activated: "Diaktifkan", admin_provisioned: "Diaktifkan pentadbir · E-mel belum disahkan" }[item.status] || item.status}</td></tr>)}
     </tbody></table>}<p className="mt-2 text-xs text-slate-600">Diterima penyedia e-mel tidak menjamin mesej sampai ke peti masuk. Paparan terhad kepada 500 jemputan terkini.</p></div>}
   </section>;
 }

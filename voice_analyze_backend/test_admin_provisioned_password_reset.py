@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 
 class AdminProvisionedPasswordResetTests(unittest.TestCase):
-    def request_reset(self, provisioned=False, verified=False, active=True):
+    def request_reset(self, provisioned=False, verified=False, active=True, manual=False):
         tree = ast.parse(Path(__file__).with_name("auth_endpoints.py").read_text(encoding="utf-8"))
         fn = next(
             node for node in tree.body
@@ -20,6 +20,7 @@ class AdminProvisionedPasswordResetTests(unittest.TestCase):
             arg.annotation = None
 
         user = SimpleNamespace(
+            id='student-id',
             email="participant@example.com",
             is_active=active,
             email_verified=verified,
@@ -31,7 +32,10 @@ class AdminProvisionedPasswordResetTests(unittest.TestCase):
         sent = []
         commits = []
         background = SimpleNamespace(add_task=lambda *args: sent.append(args))
-        db = SimpleNamespace(commit=lambda: commits.append(True))
+        invitation = SimpleNamespace(status='admin_provisioned') if manual else None
+        query = SimpleNamespace(filter=lambda *args: SimpleNamespace(first=lambda: invitation))
+        db = SimpleNamespace(commit=lambda: commits.append(True), query=lambda *args: query)
+        invitation_model = SimpleNamespace(user_id=SimpleNamespace(__eq__=lambda *args: True))
         env = {
             "datetime": datetime,
             "timedelta": timedelta,
@@ -40,6 +44,7 @@ class AdminProvisionedPasswordResetTests(unittest.TestCase):
             "OTP_MAX_RESENDS": 3,
             "_normalize_email": lambda value: value.strip().lower(),
             "get_user_by_email": lambda _db, _email: user,
+            "AccountInvitation": invitation_model,
             "_generate_otp": lambda: "123456",
             "_set_password_reset_otp": lambda target, code, now, resend_count: (
                 setattr(target, "password_reset_last_sent_at", now),
@@ -61,6 +66,11 @@ class AdminProvisionedPasswordResetTests(unittest.TestCase):
 
     def test_public_unverified_account_does_not_receive_reset_otp(self):
         _, sent, commits = self.request_reset()
+        self.assertEqual(sent, [])
+        self.assertEqual(commits, [])
+
+    def test_manually_activated_unverified_account_does_not_receive_reset_otp(self):
+        _, sent, commits = self.request_reset(provisioned=True, manual=True)
         self.assertEqual(sent, [])
         self.assertEqual(commits, [])
 
