@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel, EmailStr
 from typing import Optional
 from datetime import datetime, timedelta
-from database import User, UserRole, StudentQariRelationship, PromotionRegistration, AccountInvitation, SessionLocal, get_db
+from database import User, UserRole, StudentQariRelationship, PromotionRegistration, AccountInvitation, PendingEmailChange, AuditLog, SessionLocal, get_db
 from auth import (
     get_password_hash, authenticate_user, create_access_token,
     get_current_user, get_current_active_user, get_current_admin_user, get_current_user_optional,
@@ -76,6 +76,11 @@ class PasswordResetConfirmRequest(BaseModel):
     otp_code: str
     new_password: str
     confirm_password: str
+
+
+class EmailChangeConfirmation(BaseModel):
+    email: EmailStr
+    otp_code: str
 
 
 class InvitationRequest(BaseModel):
@@ -342,6 +347,11 @@ def _hash_password_reset_otp(email: str, otp_code: str) -> str:
     return hmac.new(SECRET_KEY.encode("utf-8"), message, hashlib.sha256).hexdigest()
 
 
+def _hash_email_change_otp(email: str, otp_code: str) -> str:
+    message = f"email-change:{_normalize_email(email)}:{otp_code}".encode("utf-8")
+    return hmac.new(SECRET_KEY.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
 def _validate_new_password(password: str):
     if len(password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters long")
@@ -415,13 +425,15 @@ def _send_verification_email(email: str, otp_code: str, purpose: str = "verifica
 
     escaped_otp = html.escape(otp_code)
     is_password_reset = purpose == "password_reset"
-    action_label = "password reset" if is_password_reset else "email verification"
+    is_email_change = purpose == "email_change"
+    action_label = "password reset" if is_password_reset else "email change verification" if is_email_change else "email verification"
     html_body = (
         "<p>Assalamualaikum,</p>"
         f"<p>Your Tarannum AI {action_label} code is:</p>"
         f"<p style=\"font-size:24px;font-weight:700;letter-spacing:4px;\">{escaped_otp}</p>"
         "<p>This code will expire in 10 minutes.</p>"
-        "<p>If you did not request this, please ignore this email.</p>"
+        + (f"<p>Open <a href='{html.escape(_invitation_frontend_url(), quote=True)}/confirm-email-change'>Tarannum AI</a> to confirm the new address.</p>" if is_email_change else "")
+        + "<p>If you did not request this, please ignore this email.</p>"
         "<p>Tarannum AI</p>"
     )
 
@@ -874,7 +886,7 @@ def login(credentials: UserLogin, db: Session = Depends(get_db)):
         
         access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
         access_token = create_access_token(
-            data={"sub": str(user.id), "email": user.email, "role": user.role},
+            data={"sub": str(user.id), "email": user.email, "role": user.role, "auth_version": user.auth_version or 0},
             expires_delta=access_token_expires
         )
         
@@ -1080,11 +1092,55 @@ def reset_password(payload: PasswordResetConfirmRequest, db: Session = Depends(g
         raise HTTPException(status_code=400, detail="Invalid or expired reset code.")
 
     user.hashed_password = get_password_hash(payload.new_password)
+    user.auth_version = (user.auth_version or 0) + 1
     user.password_reset_consumed_at = now
     user.password_reset_attempt_count = 0
     db.commit()
     logger.info("Password reset completed for %s", normalized_email)
     return {"message": "Password reset successfully. You may now sign in."}
+
+
+@router.post('/confirm-email-change', response_model=MessageResponse)
+def confirm_email_change(payload: EmailChangeConfirmation, db: Session = Depends(get_db)):
+    """Apply a pending change only after proving access to the new mailbox."""
+    from sqlalchemy.exc import IntegrityError
+    email = _normalize_email(str(payload.email))
+    code = payload.otp_code.strip()
+    if len(code) != 6 or not code.isdigit():
+        raise HTTPException(400, 'Kod tidak sah atau telah tamat.')
+    pending = db.query(PendingEmailChange).filter(PendingEmailChange.new_email == email).with_for_update().first()
+    now = datetime.utcnow()
+    if not pending or pending.expires_at <= now or pending.attempts >= OTP_MAX_ATTEMPTS:
+        raise HTTPException(400, 'Kod tidak sah atau telah tamat.')
+    user = db.query(User).filter(User.id == pending.user_id).with_for_update().first()
+    if not user or not user.is_active or _normalize_email(user.email) != _normalize_email(pending.old_email):
+        raise HTTPException(409, 'Permintaan ini tidak lagi sah.')
+    if not hmac.compare_digest(pending.otp_hash, _hash_email_change_otp(email, code)):
+        pending.attempts += 1
+        db.commit()
+        raise HTTPException(400, 'Kod tidak sah atau telah tamat.')
+    if db.query(User.id).filter(func.lower(User.email) == email).first():
+        raise HTTPException(409, 'E-mel ini sudah digunakan.')
+    old_email = user.email
+    user.email = email
+    user.email_verified = True
+    user.email_verified_at = now
+    user.auth_version = (user.auth_version or 0) + 1
+    user.password_reset_otp_hash = None
+    user.password_reset_expires_at = None
+    user.password_reset_consumed_at = now
+    user.otp_code_hash = None
+    user.otp_expires_at = None
+    user.otp_consumed_at = now
+    db.add(AuditLog(action='confirm_email_change', entity_type='user', entity_id=str(user.id),
+                    user_id=user.id, old_values={'email': old_email}, new_values={'email': email}))
+    db.delete(pending)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, 'E-mel ini sudah digunakan.')
+    return {'message': 'E-mel baharu telah disahkan. Sila log masuk dengan e-mel baharu.'}
 
 
 @router.get("/me", response_model=UserResponse)

@@ -15,6 +15,8 @@ import { getScoringCapacity, getScoringOperations, retryScoringJob, ScoringCapac
 import PasswordInput from '../components/PasswordInput';
 import AdminInvitations from '../components/AdminInvitations';
 import AdminManualActivation from '../components/AdminManualActivation';
+import AdminPasswordRecovery from '../components/AdminPasswordRecovery';
+import AdminEmailChange from '../components/AdminEmailChange';
 import AdminQariWithdrawals from '../components/AdminQariWithdrawals';
 import { CertificateSummary, QariFlowPreview, StudentFlowPreview, competencyGradeForScore, downloadCertificate, getAdminQariFlowPreview, getAdminStudentFlowPreview, getAdminUserCertificates, getCertificatePdfBlob } from '../services/certificationService';
 
@@ -814,6 +816,8 @@ const AdminMode: React.FC<AdminModeProps> = ({ view = 'presets' }) => {
                 </button>
               </div>
               {editingUser && editingUser.role === 'student' && <AdminManualActivation key={editingUser.id} userId={editingUser.id} email={editingUser.email} />}
+              {editingUser && ['student', 'qari'].includes(editingUser.role) && <AdminPasswordRecovery key={`recovery-${editingUser.id}`} userId={editingUser.id} email={editingUser.email} />}
+              {editingUser && ['student', 'qari'].includes(editingUser.role) && <AdminEmailChange key={`email-${editingUser.id}`} userId={editingUser.id} email={editingUser.email} />}
             </div>
           )}
 

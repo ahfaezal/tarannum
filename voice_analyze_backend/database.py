@@ -88,6 +88,7 @@ class User(Base):
     maqam_specialization = Column(String, nullable=True)
     email_verified = Column(Boolean, default=False, nullable=False)
     admin_provisioned = Column(Boolean, default=False, nullable=False)
+    auth_version = Column(Integer, default=0, nullable=False)
     email_verified_at = Column(DateTime, nullable=True)
     otp_code_hash = Column(String, nullable=True)
     otp_expires_at = Column(DateTime, nullable=True)
@@ -514,6 +515,20 @@ class AccountInvitation(Base):
     status = Column(String, nullable=False, default="pending", index=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class PendingEmailChange(Base):
+    """An admin-initiated email change awaiting proof of the new mailbox."""
+    __tablename__ = "pending_email_changes"
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+    requested_by = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    old_email = Column(String, nullable=False)
+    new_email = Column(String, nullable=False, unique=True)
+    otp_hash = Column(String, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
+    attempts = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 
 class PromotionRegistration(Base):
