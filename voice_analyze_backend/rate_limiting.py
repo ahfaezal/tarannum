@@ -141,7 +141,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         safe_read = request.method in {"GET", "HEAD"} and request.url.path.startswith(safe_prefixes)
         manual_activation = (request.method == "POST"
                              and request.url.path.startswith("/api/platform/admin/users/")
-                             and request.url.path.endswith("/manual-activation"))
+                             and request.url.path.endswith(("/manual-activation", "/request-password-reset", "/request-email-change")))
         category = "manual-activation" if manual_activation else "safe-read" if safe_read else "standard"
         key = f"{category}:{self._identity(request, client_ip)}"
         minute_limit = self.safe_read_requests_per_minute if safe_read else self.requests_per_minute

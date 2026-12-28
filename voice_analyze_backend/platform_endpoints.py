@@ -4,7 +4,7 @@ Platform endpoints for Qari, Student, and Admin functionality.
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, Request, Query, BackgroundTasks, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func, and_, or_, case, desc
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 from datetime import datetime, timezone, timedelta
 from typing import Optional, List
 from uuid import UUID
@@ -12,7 +12,7 @@ from database import (
     AnalysisResult, QariContent, Reference, StudentQariRelationship,
     TrainingChallenge, TrainingChallengeParticipant, User, UserRole,
     UserSession, StudentActivityEvent, StudentProgress, get_db,
-    AuditLog, AccountInvitation, Course, CourseEnrollment, QariBankAccount, QariEarning, QariWithdrawal,
+    AuditLog, AccountInvitation, PendingEmailChange, Course, CourseEnrollment, QariBankAccount, QariEarning, QariWithdrawal,
 )
 from auth import (
     get_current_user, get_current_admin_user, get_current_qari_user,
@@ -1904,6 +1904,106 @@ class ManualStudentActivationRequest(BaseModel):
     confirm_password: str
     identity_confirmed: bool = False
     reason: str
+
+
+class AdminPasswordRecoveryRequest(BaseModel):
+    confirm_email: str
+    admin_password: str
+    identity_confirmed: bool = False
+    reason: str
+
+
+class AdminEmailChangeRequest(AdminPasswordRecoveryRequest):
+    new_email: EmailStr
+
+
+@router.post('/admin/users/{user_id}/request-email-change')
+def admin_request_email_change(
+    user_id: UUID, payload: AdminEmailChangeRequest, background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_admin_user), db: Session = Depends(get_db),
+):
+    from auth_endpoints import _generate_otp, _hash_email_change_otp, _send_verification_email_background, _invitation_frontend_url
+    from sqlalchemy.exc import IntegrityError
+    if not current_user.hashed_password or not verify_password(payload.admin_password, current_user.hashed_password):
+        raise HTTPException(403, 'Kata laluan pentadbir tidak tepat.')
+    if not payload.identity_confirmed or not 10 <= len(payload.reason.strip()) <= 500:
+        raise HTTPException(400, 'Sahkan identiti dan berikan sebab (10–500 aksara).')
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
+    if not user:
+        raise HTTPException(404, 'Akaun tidak ditemui.')
+    if payload.confirm_email.strip().lower() != user.email.strip().lower():
+        raise HTTPException(400, 'E-mel asal tidak sepadan.')
+    try:
+        _invitation_frontend_url()
+    except RuntimeError:
+        raise HTTPException(503, 'Alamat aplikasi untuk pengesahan e-mel belum dikonfigurasi.')
+    if user.role not in (UserRole.STUDENT, UserRole.QARI) or not user.is_active:
+        raise HTTPException(409, 'Hanya akaun pelajar atau Qari yang aktif boleh menggunakan proses ini.')
+    new_email = str(payload.new_email).strip().lower()
+    if new_email == user.email.strip().lower() or db.query(User.id).filter(func.lower(User.email) == new_email).first():
+        raise HTTPException(409, 'E-mel baharu sudah digunakan atau sama dengan e-mel asal.')
+    now = datetime.utcnow()
+    expired = db.query(PendingEmailChange).filter(PendingEmailChange.new_email == new_email, PendingEmailChange.user_id != user.id, PendingEmailChange.expires_at <= now).with_for_update().first()
+    if expired:
+        db.delete(expired)
+        db.flush()
+    pending = db.query(PendingEmailChange).filter(PendingEmailChange.user_id == user.id).with_for_update().first()
+    if pending and pending.created_at > now - timedelta(seconds=60):
+        raise HTTPException(429, 'Sila tunggu sebelum menghantar kod baharu.')
+    otp = _generate_otp()
+    if pending is None:
+        pending = PendingEmailChange(user_id=user.id)
+        db.add(pending)
+    pending.requested_by = current_user.id
+    pending.old_email = user.email
+    pending.new_email = new_email
+    pending.otp_hash = _hash_email_change_otp(new_email, otp)
+    pending.expires_at = now + timedelta(minutes=10)
+    pending.attempts = 0
+    pending.created_at = now
+    db.add(AuditLog(action='admin_request_email_change', entity_type='user', entity_id=str(user.id),
+                    user_id=current_user.id, new_values={'reason': payload.reason.strip(), 'new_email': new_email}))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, 'E-mel baharu sudah mempunyai permintaan lain.')
+    background_tasks.add_task(_send_verification_email_background, new_email, otp, 'email_change')
+    return {'message': 'Kod pengesahan diminta ke e-mel baharu. E-mel asal kekal sehingga kod disahkan.'}
+
+
+@router.post('/admin/users/{user_id}/request-password-reset')
+def admin_request_password_reset(
+    user_id: UUID,
+    payload: AdminPasswordRecoveryRequest,
+    background_tasks: BackgroundTasks,
+    current_user: User = Depends(get_current_admin_user),
+    db: Session = Depends(get_db),
+):
+    """Send an existing verified user a one-time recovery code."""
+    from auth_endpoints import _generate_otp, _set_password_reset_otp, _send_verification_email_background
+
+    if not current_user.hashed_password or not verify_password(payload.admin_password, current_user.hashed_password):
+        raise HTTPException(403, 'Kata laluan pentadbir tidak tepat.')
+    if not payload.identity_confirmed or not 10 <= len(payload.reason.strip()) <= 500:
+        raise HTTPException(400, 'Sahkan identiti dan berikan sebab (10–500 aksara).')
+    user = db.query(User).filter(User.id == user_id).with_for_update().first()
+    if not user:
+        raise HTTPException(404, 'Akaun tidak ditemui.')
+    if payload.confirm_email.strip().lower() != user.email.strip().lower():
+        raise HTTPException(400, 'E-mel pengesahan tidak sepadan.')
+    if user.role not in (UserRole.STUDENT, UserRole.QARI) or not user.is_active or not user.email_verified:
+        raise HTTPException(409, 'Pemulihan ini memerlukan akaun pelajar atau Qari yang aktif dan e-mel yang telah disahkan.')
+    now = datetime.utcnow()
+    if user.password_reset_last_sent_at and now < user.password_reset_last_sent_at + timedelta(seconds=60):
+        raise HTTPException(429, 'Sila tunggu sebelum menghantar kod baharu.')
+    otp = _generate_otp()
+    _set_password_reset_otp(user, otp, now)
+    db.add(AuditLog(action='admin_request_password_reset', entity_type='user', entity_id=str(user.id),
+                    user_id=current_user.id, new_values={'reason': payload.reason.strip()}))
+    db.commit()
+    background_tasks.add_task(_send_verification_email_background, user.email, otp, 'password_reset')
+    return {'message': 'Kod pemulihan diminta. Peserta perlu menyemak e-mel dan menetapkan kata laluan sendiri.'}
 
 
 @router.post("/admin/users/{user_id}/manual-activation")

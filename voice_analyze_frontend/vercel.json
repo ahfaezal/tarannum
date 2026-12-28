@@ -1,6 +1,13 @@
 {
   "rewrites": [
-    { "source": "/kelas-sekamat", "destination": "/kelas-sekamat.html" },
+    {
+      "source": "/api/(.*)",
+      "destination": "https://tarannum-staging.up.railway.app/api/$1"
+    },
+    {
+      "source": "/kelas-sekamat",
+      "destination": "/kelas-sekamat.html"
+    },
     {
       "source": "/kursus-profesional-azan-putrajaya(.*)",
       "destination": "/professional-azan-putrajaya-promotion.html"

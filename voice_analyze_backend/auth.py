@@ -177,6 +177,8 @@ async def get_current_user_optional(
     if not user.is_active:
         logger.warning(f"User {user_id} is inactive")
         return None
+    if payload.get('auth_version', 0) != (user.auth_version or 0):
+        return None
     
     logger.debug(f"Successfully authenticated user: {user_id}, role: {user.role}")
     return user
@@ -206,6 +208,8 @@ async def get_current_user(
     
     user = get_user_by_id(db, user_id)
     if user is None:
+        raise credentials_exception
+    if payload.get('auth_version', 0) != (user.auth_version or 0):
         raise credentials_exception
     
     if not user.is_active:

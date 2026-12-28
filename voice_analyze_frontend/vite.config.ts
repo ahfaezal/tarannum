@@ -26,6 +26,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       define: {
+        'import.meta.env.VITE_API_URL': 'window.location.origin',
         'process.env.API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY)
       },
@@ -36,3 +37,4 @@ export default defineConfig(({ mode }) => {
       }
     };
 });
+
