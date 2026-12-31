@@ -125,6 +125,9 @@ def _certificate_prefix(certificate_type: str) -> str:
         "attendance": "KHD",
         "competency_tarannum": "TRN",
         "competency_azan": "AZN",
+        "award_gold": "GLD",
+        "award_silver": "SLV",
+        "award_bronze": "BRZ",
     }[certificate_type]
 
 

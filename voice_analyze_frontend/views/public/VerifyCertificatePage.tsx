@@ -7,6 +7,9 @@ const typeLabel: Record<string, string> = {
   attendance: "Sijil Kehadiran & Penyertaan",
   competency_tarannum: "Sijil Kompetensi Tarannum",
   competency_azan: "Sijil Kompetensi Azan",
+  award_gold: "Gold Award",
+  award_silver: "Silver Award",
+  award_bronze: "Bronze Award",
 };
 
 const VerifyCertificatePage: React.FC = () => {
@@ -20,7 +23,7 @@ const VerifyCertificatePage: React.FC = () => {
     {result && <div className="w-full rounded-3xl border border-emerald-200 bg-white p-8 text-center shadow-lg">
       <img src="/images/logo.png" alt="Tarannum.ai" className="mx-auto h-24 w-24 rounded-full object-cover" />
       <CheckCircle2 className="mx-auto mt-5 h-14 w-14 text-emerald-600" />
-      <p className="mt-3 text-sm font-bold uppercase tracking-widest text-emerald-700">Sijil disahkan</p>
+      <p className="mt-3 text-sm font-bold uppercase tracking-widest text-emerald-700">{result.status === 'valid' ? 'Sijil disahkan' : 'Sijil tidak lagi sah'}</p>
       <h1 className="mt-2 text-2xl font-bold">{typeLabel[result.certificate_type]}</h1>
       <dl className="mx-auto mt-6 max-w-lg divide-y text-left">
         <div className="flex justify-between gap-4 py-3"><dt className="text-slate-500">Nombor sijil</dt><dd className="font-semibold">{result.certificate_number}</dd></div>

@@ -69,7 +69,7 @@ export interface CourseProgress {
 export interface CertificateSummary {
   id: string;
   certificate_number: string;
-  certificate_type: "attendance" | "competency_tarannum" | "competency_azan";
+  certificate_type: "attendance" | "competency_tarannum" | "competency_azan" | "award_gold" | "award_silver" | "award_bronze";
   status: string;
   issued_at: string;
   details: Record<string, any>;

@@ -8,6 +8,9 @@ const labels: Record<string, string> = {
   attendance: "Sijil Kehadiran & Penyertaan",
   competency_tarannum: "Sijil Kompetensi Tarannum",
   competency_azan: "Sijil Kompetensi Azan",
+  award_gold: "Gold Award",
+  award_silver: "Silver Award",
+  award_bronze: "Bronze Award",
 };
 
 const CertificatesPage: React.FC = () => {
