@@ -1,4 +1,6 @@
 import os
+import base64
+import io
 import tempfile
 import unittest
 from datetime import datetime
@@ -10,6 +12,7 @@ from uuid import uuid4
 os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
 
 import qrcode
+from PIL import Image
 from award_certificates import issue_awards, select_awards
 from certificate_renderer import render_certificate_pdf
 
@@ -49,6 +52,10 @@ class AwardTests(unittest.TestCase):
                     "certificate_course_title": "KURSUS PROFESIONAL AZAN", "course_date": "2026-12-27T00:00:00",
                     "course_location": "Banting", "competency_name": "AZAN MAQAM HIJJAZ",
                     "ceo_name": "CEO", "qari_name": "PENGAJAR"}
+        image = io.BytesIO()
+        Image.new("RGBA", (20, 20), (20, 20, 20, 255)).save(image, format="PNG")
+        snapshot["ceo_signature_png"] = base64.b64encode(image.getvalue()).decode("ascii")
+        snapshot["qari_signature_png"] = snapshot["ceo_signature_png"]
         db = MagicMock()
         db.get.return_value = None
         db.query.return_value.filter.return_value.first.return_value = None

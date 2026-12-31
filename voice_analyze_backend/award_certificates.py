@@ -4,14 +4,17 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import base64
+import os
 import secrets
 from datetime import datetime
+from pathlib import Path
 from uuid import UUID
 
 from sqlalchemy import and_, text
 
 from certification_service import CEO_NAME, CEO_ORGANIZATION, CEO_TITLE, VERIFY_BASE_URL, _audit, _new_certificate_number
-from database import (AnalysisResult, Certificate, CertificateEvent, Course, QariSignature,
+from database import (AnalysisResult, Certificate, CertificateEvent, Course, CEOSignature, QariSignature,
                       Reference, TrainingChallenge, TrainingChallengeParticipant, User, UserSession)
 
 AWARD_TYPES = ("award_gold", "award_silver", "award_bronze")
@@ -86,6 +89,16 @@ def issue_awards(db, challenge_id, expected_fingerprint, actor_id):
         raise ValueError("Existing award recipients differ from this scoreboard")
     issued = []
     signature = db.query(QariSignature).filter(QariSignature.qari_id == qari.id, QariSignature.is_active.is_(True)).first()
+    ceo_signature = db.get(CEOSignature, 1)
+    ceo_bytes = bytes(ceo_signature.image_data) if ceo_signature and ceo_signature.image_data else None
+    ceo_path = os.getenv("CERTIFICATE_CEO_SIGNATURE_PATH")
+    if not ceo_bytes and ceo_path and Path(ceo_path).is_file():
+        ceo_bytes = Path(ceo_path).read_bytes()
+    qari_bytes = bytes(signature.image_data) if signature and signature.image_data else None
+    if not qari_bytes and signature and signature.storage_path and Path(signature.storage_path).is_file():
+        qari_bytes = Path(signature.storage_path).read_bytes()
+    if set(existing) != expected and (not ceo_bytes or not qari_bytes):
+        raise ValueError("CEO and instructor signatures must be available before issuing awards")
     for winner in preview["winners"]:
         previous = existing.get(winner["student_id"])
         if previous:
@@ -106,6 +119,8 @@ def issue_awards(db, challenge_id, expected_fingerprint, actor_id):
                     "qari_name": qari.full_name or qari.email,
                     "qari_title": getattr(qari, "job_title", None) or (signature.signer_title if signature else None),
                     "ceo_name": CEO_NAME, "ceo_title": CEO_TITLE, "ceo_organization": CEO_ORGANIZATION,
+                    "ceo_signature_png": base64.b64encode(ceo_bytes).decode("ascii"),
+                    "qari_signature_png": base64.b64encode(qari_bytes).decode("ascii"),
                     "verification_url": f"{VERIFY_BASE_URL}/{token}", "issued_at": datetime.utcnow().isoformat()}
         cert = Certificate(certificate_number=number, verification_token=token, certificate_type=winner["certificate_type"],
                            student_id=student.id, course_id=course.id, reference_id=reference.id, qari_id=qari.id,
@@ -114,6 +129,7 @@ def issue_awards(db, challenge_id, expected_fingerprint, actor_id):
         db.flush()
         db.add(CertificateEvent(certificate_id=cert.id, event_type="issued", actor_id=actor_id,
                                 details_json={"certificate_number": number, "challenge_id": str(challenge.id)}))
-        _audit(db, "issue", "certificate", cert.id, actor_id, snapshot)
+        _audit(db, "issue", "certificate", cert.id, actor_id,
+               {key: value for key, value in snapshot.items() if key not in {"ceo_signature_png", "qari_signature_png"}})
         issued.append(cert)
     return issued

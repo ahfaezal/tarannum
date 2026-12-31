@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import base64
 import io
 import os
 import re
@@ -649,10 +650,9 @@ def _draw_award(c, db, certificate, snapshot, width, height):
     competency = (snapshot.get("competency_name") or snapshot.get("reference_title") or "").upper()
     centre(competency, height - 518, "Helvetica-Bold", _fit_font(competency, "Helvetica-Bold", 9, width - 280, 6))
     centre("No. sijil: " + certificate.certificate_number, height - 532, "Helvetica-Bold", 6.5)
-    ceo = db.get(CEOSignature, 1)
-    ceo_image = _transparent_signature_reader(bytes(ceo.image_data)) if ceo and ceo.image_data else os.getenv("CERTIFICATE_CEO_SIGNATURE_PATH")
-    qari = db.query(QariSignature).filter(QariSignature.qari_id == certificate.qari_id, QariSignature.is_active.is_(True)).first()
-    qari_image = _transparent_signature_reader(bytes(qari.image_data)) if qari and qari.image_data else (qari.storage_path if qari else None)
+    original = certificate.snapshot_json or {}
+    ceo_image = _transparent_signature_reader(base64.b64decode(original["ceo_signature_png"], validate=True))
+    qari_image = _transparent_signature_reader(base64.b64decode(original["qari_signature_png"], validate=True))
     ceo_title = ", ".join(filter(None, [snapshot.get("ceo_title"), snapshot.get("ceo_organization")]))
     _draw_signature(c, 191, 36, snapshot.get("ceo_name") or "", [ceo_title], ceo_image, image_height=32, image_width=92, image_offset_y=13)
     _draw_signature(c, 620, 36, snapshot.get("qari_name") or "", [snapshot.get("qari_title") or "Qari"], qari_image, image_height=38, image_width=88, image_offset_y=10)

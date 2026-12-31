@@ -11,7 +11,8 @@ SAFE_URL = "postgresql://award_test@127.0.0.1:55449/award_ci"
 class AwardPostgresTests(unittest.TestCase):
     def test_issue_verify_and_repeat_without_duplicates(self):
         from database import (Base, engine, SessionLocal, User, Reference, Course, TrainingChallenge,
-                              TrainingChallengeParticipant, UserSession, AnalysisResult, Certificate, CertificateEvent)
+                              TrainingChallengeParticipant, UserSession, AnalysisResult, Certificate, CertificateEvent,
+                              CEOSignature, QariSignature)
         from award_certificates import preview_awards, issue_awards
         from certification_endpoints import my_certificates, verify_certificate
 
@@ -25,6 +26,9 @@ class AwardPostgresTests(unittest.TestCase):
                              ic_number="123456789012", address="Alamat ujian", phone_number="0123456789") for i in range(5)]
             ref = Reference(id=tag, title="Rujukan ujian", filename="test.wav", file_path="test.wav", duration=60, file_size=100)
             db.add_all([qari, admin, ref, *students]); db.flush()
+            if not db.get(CEOSignature, 1):
+                db.add(CEOSignature(id=1, image_data=b"test-signature", checksum="test", mime_type="image/png"))
+            db.add(QariSignature(qari_id=qari.id, image_data=b"test-signature", checksum="test", mime_type="image/png", is_active=True))
             start = datetime(2026, 12, 27, 0); end = datetime(2026, 12, 27, 8)
             course = Course(title="Kursus Ujian", certificate_course_title="KURSUS UJIAN", competency_name="AZAN UJIAN",
                             qari_id=qari.id, certificate_category="azan", reference_id=ref.id, starts_at=start, location="Banting")
@@ -48,6 +52,12 @@ class AwardPostgresTests(unittest.TestCase):
             for cert in issued:
                 verified = verify_certificate(cert.verification_token, db)
                 self.assertEqual(verified["certificate_number"], cert.certificate_number)
+                self.assertNotIn("ceo_signature_png", verified["details"])
+                self.assertNotIn("qari_signature_png", verified["details"])
+                self.assertNotIn("student_id", verified["details"])
+                self.assertNotIn("raw_score", verified["details"])
+                self.assertTrue(cert.snapshot_json["ceo_signature_png"])
+                self.assertTrue(cert.snapshot_json["qari_signature_png"])
                 student = next(s for s in students if s.id == cert.student_id)
                 self.assertIn(cert.certificate_number, [c["certificate_number"] for c in my_certificates(student, db)])
                 self.assertEqual(db.query(CertificateEvent).filter_by(certificate_id=cert.id, event_type="issued").count(), 1)
