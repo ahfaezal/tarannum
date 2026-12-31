@@ -10,7 +10,7 @@ from uuid import UUID
 
 from sqlalchemy import and_, text
 
-from certification_service import CEO_NAME, CEO_ORGANIZATION, CEO_TITLE, VERIFY_BASE_URL, _audit, _new_certificate_number, _notify
+from certification_service import CEO_NAME, CEO_ORGANIZATION, CEO_TITLE, VERIFY_BASE_URL, _audit, _new_certificate_number
 from database import (AnalysisResult, Certificate, CertificateEvent, Course, QariSignature,
                       Reference, TrainingChallenge, TrainingChallengeParticipant, User, UserSession)
 
@@ -115,8 +115,5 @@ def issue_awards(db, challenge_id, expected_fingerprint, actor_id):
         db.add(CertificateEvent(certificate_id=cert.id, event_type="issued", actor_id=actor_id,
                                 details_json={"certificate_number": number, "challenge_id": str(challenge.id)}))
         _audit(db, "issue", "certificate", cert.id, actor_id, snapshot)
-        _notify(db, student.id, "certificate_issued", "Sijil anugerah anda tersedia",
-                f"{number} telah dijana dan boleh disahkan melalui kod QR.",
-                {"certificate_id": str(cert.id), "certificate_number": number})
         issued.append(cert)
     return issued
