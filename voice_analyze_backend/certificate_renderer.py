@@ -5,7 +5,7 @@ import hashlib
 import io
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import arabic_reshaper
@@ -612,6 +612,57 @@ def _draw_transcript_page(c: canvas.Canvas, db, certificate: Certificate, snapsh
     c.drawImage(ImageReader(qr_stream), 704, 40, 42, 42, preserveAspectRatio=True, mask="auto")
 
 
+def _draw_award(c, db, certificate, snapshot, width, height):
+    """Render the approved award artwork with vector text and a real QR."""
+    kind = certificate.certificate_type.removeprefix("award_")
+    colors = {"gold": "#B48013", "silver": "#687D8C", "bronze": "#A55B31"}
+    if kind not in colors:
+        raise ValueError("Unknown award type")
+    assets = Path(__file__).resolve().parent / "assets"
+    background = assets / f"award-{kind}.png"
+    logo = assets / "tarannum-logo.png"
+    if not background.is_file() or not logo.is_file():
+        raise ValueError("Award artwork or official logo is missing")
+    c.drawImage(str(background), 0, 0, width, height)
+    c.drawImage(str(logo), width / 2 - 43, height - 91, 86, 86, preserveAspectRatio=True, mask="auto")
+    def centre(label, y, font, size, color="#073C2D"):
+        c.setFillColor(HexColor(color))
+        c.setFont(font, size)
+        c.drawCentredString(width / 2, y, label)
+    centre("TARANNUM.AI", height - 102, "Helvetica-Bold", 14)
+    centre("PENGHARGAAN PENCAPAIAN", height - 116, "Helvetica-Bold", 9)
+    centre(f"{kind.upper()} AWARD", height - 163, "Times-Bold", 40, colors[kind])
+    centre("Dengan penghargaan, sijil ini diberikan kepada", height - 237, "Helvetica", 10)
+    name = (snapshot.get("student_name") or "").upper()
+    centre(name, height - 270, "Times-Bold", _fit_font(name, "Times-Bold", 21, width - 180))
+    c.setStrokeColor(HexColor("#B98626")); c.setLineWidth(1); c.line(176, height - 281, width - 176, height - 281)
+    centre("atas pencapaian terbaik", height - 302, "Helvetica", 10)
+    course = (snapshot.get("certificate_course_title") or snapshot.get("course_title") or "").upper()
+    centre(course, height - 335, "Helvetica-Bold", _fit_font(course, "Helvetica-Bold", 13, width - 240, 8), "#FFFFFF")
+    course_date = datetime.fromisoformat(snapshot["course_date"]) + timedelta(hours=8)
+    months = ("Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember")
+    date_text = f"{course_date.day} {months[course_date.month - 1]} {course_date.year}"
+    place_date = f"{snapshot.get('course_location') or ''}  •  {date_text}"
+    centre(place_date, height - 363, "Helvetica", _fit_font(place_date, "Helvetica", 9, width - 210, 6))
+    centre("MARKAH", height - 432, "Helvetica-Bold", 7, "#FFFFFF")
+    centre(f"{snapshot['displayed_score']}%", height - 450, "Times-Bold", 14, "#F4D78E")
+    competency = (snapshot.get("competency_name") or snapshot.get("reference_title") or "").upper()
+    centre(competency, height - 518, "Helvetica-Bold", _fit_font(competency, "Helvetica-Bold", 9, width - 280, 6))
+    centre("No. sijil: " + certificate.certificate_number, height - 532, "Helvetica-Bold", 6.5)
+    ceo = db.get(CEOSignature, 1)
+    ceo_image = _transparent_signature_reader(bytes(ceo.image_data)) if ceo and ceo.image_data else os.getenv("CERTIFICATE_CEO_SIGNATURE_PATH")
+    qari = db.query(QariSignature).filter(QariSignature.qari_id == certificate.qari_id, QariSignature.is_active.is_(True)).first()
+    qari_image = _transparent_signature_reader(bytes(qari.image_data)) if qari and qari.image_data else (qari.storage_path if qari else None)
+    ceo_title = ", ".join(filter(None, [snapshot.get("ceo_title"), snapshot.get("ceo_organization")]))
+    _draw_signature(c, 191, 36, snapshot.get("ceo_name") or "", [ceo_title], ceo_image, image_height=32, image_width=92, image_offset_y=13)
+    _draw_signature(c, 620, 36, snapshot.get("qari_name") or "", [snapshot.get("qari_title") or "Qari"], qari_image, image_height=38, image_width=88, image_offset_y=10)
+    qr = qrcode.QRCode(box_size=3, border=2)
+    qr.add_data(snapshot["verification_url"]); qr.make(fit=True)
+    stream = io.BytesIO(); qr.make_image(fill_color="black", back_color="white").save(stream, format="PNG"); stream.seek(0)
+    c.drawImage(ImageReader(stream), 706, 84, 53, 53, mask="auto")
+    c.setFillColor(HexColor("#073C2D")); c.setFont("Helvetica-Bold", 5); c.drawCentredString(732.5, 79, "IMBAS UNTUK SAHKAN")
+
+
 def render_certificate_pdf(db, certificate: Certificate) -> Path:
     """Render and persist a certificate PDF, then store its SHA-256 hash."""
     output_dir = Path(os.getenv("CERTIFICATE_OUTPUT_DIR", "data/private/certificates")).resolve()
@@ -622,6 +673,13 @@ def render_certificate_pdf(db, certificate: Certificate) -> Path:
     width, height = landscape(A4)
     c.setTitle(certificate.certificate_number)
     c.setAuthor("Tarannum Technologies")
+    if certificate.certificate_type in {"award_gold", "award_silver", "award_bronze"}:
+        _draw_award(c, db, certificate, snapshot, width, height)
+        c.showPage()
+        c.save()
+        certificate.document_path = str(output_path)
+        certificate.document_hash = hashlib.sha256(output_path.read_bytes()).hexdigest()
+        return output_path
     _draw_border(c, certificate.certificate_type)
     _draw_logo(c, certificate.certificate_type)
 

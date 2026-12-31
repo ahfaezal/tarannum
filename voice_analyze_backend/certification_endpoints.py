@@ -617,7 +617,7 @@ def managed_course_performance(course_id: UUID, user: User = Depends(get_current
         'pending', 'approved', 'rejected', 'resubmission_requested'
     )}
     attendance_certificates = sum(row.certificate_type == 'attendance' and row.status == 'valid' for row in certificates)
-    competency_certificates = sum(row.certificate_type != 'attendance' and row.status == 'valid' for row in certificates)
+    competency_certificates = sum(row.certificate_type in ('competency_azan', 'competency_tarannum') and row.status == 'valid' for row in certificates)
     scoring_versions: Dict[str, int] = {}
     for session, _ in scored_rows:
         version = session.scoring_version or 'Tidak direkodkan'
@@ -1262,6 +1262,32 @@ def my_certificates(current_user: User = Depends(get_current_user), db: Session 
 def admin_certificates(admin: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
     rows = db.query(Certificate).order_by(Certificate.issued_at.desc()).limit(500).all()
     return [certificate_public_payload(row) | {"id": str(row.id)} for row in rows]
+
+
+class AwardIssuanceRequest(BaseModel):
+    fingerprint: str = Field(min_length=64, max_length=64)
+
+
+@router.get("/admin/challenges/{challenge_id}/awards/preview")
+def admin_preview_awards(challenge_id: UUID, admin: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
+    from award_certificates import preview_awards
+    try:
+        return preview_awards(db, challenge_id)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+
+
+@router.post("/admin/challenges/{challenge_id}/awards/issue")
+def admin_issue_awards(challenge_id: UUID, payload: AwardIssuanceRequest,
+                       admin: User = Depends(get_current_admin_user), db: Session = Depends(get_db)):
+    from award_certificates import issue_awards
+    try:
+        certificates = issue_awards(db, challenge_id, payload.fingerprint, admin.id)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(400, str(exc))
+    return [certificate_public_payload(c) | {"id": str(c.id)} for c in certificates]
 
 
 @router.get("/admin/users/{user_id}/certificates")
